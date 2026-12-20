@@ -175,7 +175,7 @@ recvTimingResp(pkt) ←─────── pec → sendTimingResp
 
 例如 gem5 → SC 互连 → gem5 内存。第一座桥把原 Packet 指针放进 [Gem5Extension](../src/systemc/tlm_bridge/sc_ext.cc#L115)。第二座桥在 [payload2packet](../src/systemc/tlm_bridge/tlm_to_gem5.cc#L109) 发现这个扩展，就能复用原包。回包时它也会检查扩展，避免删除原包。反过来 SC → gem5 → SC 时，packet2payload 能通过 TlmSenderState 找回原 payload，并同步可能发生变化的地址。
 
-## 4. 仿真时间同步：gem5 和 SystemC 如何对齐时间？
+## 4. gem5 与 SystemC 的时间同步与事件调度机制
 
 **在 gem5 内置的 SystemC 内核中，双方共用一条仿真时间线。** CPU 和 NPU 可以有不同的时钟周期。只要把各自的事件排到正确的 tick，就能按时间顺序交互。
 
@@ -183,9 +183,9 @@ recvTimingResp(pkt) ←─────── pec → sendTimingResp
 
 [打开 SVG 矢量图](tlm_time_sync.svg)
 
-### 为什么两边读到的时间相同？
+### 4.1 统一仿真时间基准
 
-初始化时，[Kernel](../src/systemc/core/kernel.cc#L61) 调用 `scheduler.setEventQueue(eventQueue())`，让 SystemC 调度器使用该内核所在的 gem5 事件队列。SC 模型调用 [sc_time_stamp()](../src/systemc/core/sc_main.cc#L127) 时，内部执行的关键语句是：
+SC 模型调用 [sc_time_stamp()](../src/systemc/core/sc_main.cc#L127) 时，内部执行的关键语句是：
 
 ```cpp
 tstamp = sc_time::from_value(::sc_gem5::scheduler.getCurTick());
@@ -193,9 +193,82 @@ tstamp = sc_time::from_value(::sc_gem5::scheduler.getCurTick());
 
 因此，在这条时间线上，gem5 的 `curTick()` 为 100 时，SC 的 `sc_time_stamp().value()` 也为 100。这里的 100 是仿真时间分辨率单位，换算成 CPU 周期还要知道 CPU 的时钟周期。
 
-### 带延迟的回调什么时候生效？
+### 4.2 SystemC 调度器接入 gem5 EventQueue
 
-沿图中间的时间线看。假设 SC target 在 tick 100 调用 [nb_transport_bw](../src/systemc/tlm_bridge/gem5_to_tlm.cc#L560)，传入 `BEGIN_RESP` 和 `delay.value() == 30`。
+初始化时，[Kernel](../src/systemc/core/kernel.cc#L61) 调用 `scheduler.setEventQueue(eventQueue())`，让 SystemC 调度器使用该内核所在的 gem5 事件队列。在 [Scheduler](../src/systemc/core/scheduler.hh#L240) 中，`eq` 保存这个队列的指针，`getCurTick()` 从它读取当前时间。初始化完成后，调度器通过 [eq->schedule(event, tick)](../src/systemc/core/scheduler.hh#L437) 把事件放入同一个队列。下面两类事件分别负责处理到期通知和运行就绪进程。
+
+| gem5 队列里的事件 | 如何接入 gem5 | 执行时做什么 |
+|---|---|---|
+| [TimeSlot](../src/systemc/core/scheduler.hh#L152) | 继承 `gem5::Event` | [process()](../src/systemc/core/scheduler.hh#L549) 逐个执行这个时间槽内到期的 SC 通知，可能唤醒多个进程 |
+| [readyEvent](../src/systemc/core/scheduler.hh#L468) | 用 `MemberEventWrapper` 包装 `Scheduler::runReady` | 运行就绪进程、更新通道、处理零延迟通知 |
+
+### 4.3 gem5 事件调度与执行流程
+
+**gem5 决定何时调用 SystemC 调度器，SystemC 调度器决定哪些进程可以运行。** 两者的连接点是 gem5 的事件接口 `Event::process()`。下面以定时唤醒一个 NPU 线程为例。
+
+```text
+SystemC 线程执行 wait(10, SC_NS)
+    │  注册超时通知，线程让出执行权
+    ▼
+Scheduler::schedule() ──→ 将到期时间相同的通知放入同一个 TimeSlot
+    │  新建时间槽时调用 eq->schedule(slot, 到期 tick)
+    ▼
+gem5 EventQueue  ←── CPU、Cache 等模型也向这里登记事件
+    │
+    │  doSimLoop() 反复调用 serviceOne()
+    │  每次取出一个事件，设置当前 tick，再调用 event->process()
+    │
+    ├─ 取到 TimeSlot（110 ns）
+    │     └─ TimeSlot::process() → Process::timeout() → ready()
+    │           └─ 将线程放入 SC 就绪队列，安排当前 tick 的 readyEvent
+    │
+    └─ 取到 readyEvent（仍为 110 ns）
+          └─ Scheduler::runReady() → 运行就绪进程
+                └─ NPU 线程从 wait() 后一行继续执行
+```
+
+[doSimLoop()](../src/sim/simulate.cc#L293) 反复调用 [EventQueue::serviceOne()](../src/sim/eventq.cc#L224)。下面摘出后者的关键步骤，省略出队、跟踪和退出处理。
+
+```cpp
+Event *event = head;
+// 从队列移除该事件
+if (!event->squashed()) {
+    setCurTick(event->when());
+    event->process();
+}
+```
+
+`setCurTick()` 将队列时间设为事件的到期时间。同一 tick 的多个事件可以依次执行。通过 C++ 虚函数分派，`process()` 会调用具体事件的实现，主循环无需为 SystemC 单独写分支。
+
+### 4.4 SystemC 进程的挂起与唤醒
+
+假设下面的函数已注册为 `SC_THREAD`，在 100 ns 收到启动通知。示例只演示一次计算。
+
+```cpp
+void NPU::compute()
+{
+    wait(start_event);
+    wait(10, SC_NS);
+    done.write(true);
+}
+```
+
+1. **100 ns，线程让出执行权。** [wait()](../src/systemc/core/sc_module.cc#L709) 调用 [Process::setTimeout()](../src/systemc/core/process.cc#L311) 登记超时通知，再调用 `scheduler.yield()`。调度器把通知放入 110 ns 对应的时间槽。仿真初始化完成后，新建时间槽通过 [eq->schedule()](../src/systemc/core/scheduler.hh#L437) 进入 gem5 队列。
+2. **100 到 110 ns，其他模型继续运行。** 例如 Cache 有一笔响应在 105 ns 到期，gem5 会先处理它。等待 10 ns 的只有这个 NPU 线程。
+3. **110 ns，超时通知使线程就绪。** [Process::timeout()](../src/systemc/core/process.cc#L318) 调用 `ready()`。正常情况下，[Scheduler::ready()](../src/systemc/core/scheduler.cc#L199) 将线程加入 `readyListThreads`。如果当前 tick 已经安排了 [readyEvent](../src/systemc/core/scheduler.cc#L266)，就不用为每个线程重复入队。
+4. **仍在 110 ns，线程恢复执行。** gem5 取到 `readyEvent` 后调用 `runReady()`。轮到这个线程运行时，它从 `wait()` 返回，执行 `done.write(true)`。若 `done` 是 `sc_signal<bool>`，新值在通道更新阶段提交。
+
+### 4.5 Delta Cycle 与事件优先级
+
+**为什么同一时刻要分两次调度？** 先收集到期通知，再运行被唤醒的进程。gem5 在同一 tick 优先执行优先级数值较小的事件。[TimeSlot](../src/systemc/core/scheduler.hh#L155) 使用 [Default_Pri = 0](../src/sim/eventq.hh#L182)，[readyEvent 的优先级](../src/systemc/core/scheduler.hh#L429) 为 3。因此，同一 tick 已在队列中的默认优先级事件先于 readyEvent 执行。两次调度之间可以穿插其他事件，不会额外消耗一个 tick。
+
+同一个 tick 内还可以运行多轮 SystemC 调度。以本节原理图底部的 tick 100 为例，进程 A 写入信号，通道在更新阶段提交新值，值变化通知又唤醒进程 B。B 可以在下一轮 delta cycle 读到新值，此时仍是 tick 100。**调度轮次增加了，仿真时间保持不变。**
+
+源码中，[Scheduler::schedule](../src/systemc/core/scheduler.hh#L253) 把零延迟通知放进 `deltas`，把非零延迟通知按到期 tick 归入 `TimeSlot`，再将该时间槽作为 gem5 事件调度。[Scheduler::runReady](../src/systemc/core/scheduler.cc#L287) 依次处理就绪进程、通道更新和 delta 通知。
+
+### 4.6 TLM Bridge 的延迟传递机制
+
+回到第 4 节开头的原理图。假设 SC target 在 tick 100 调用 [nb_transport_bw](../src/systemc/tlm_bridge/gem5_to_tlm.cc#L560)，传入 `BEGIN_RESP` 和 `delay.value() == 30`。
 
 1. **tick 100**，桥执行 `system->schedule(event, curTick() + delay.value())`，把处理响应的事件排到 tick 130，随后向 SC 返回 `TLM_ACCEPTED`。
 2. **tick 115**，假设队列中还有一次 CPU 唤醒，gem5 就先处理它。桥登记未来的事件时不会让全系统立即跳过这 30 tick。
@@ -203,13 +276,7 @@ tstamp = sc_time::from_value(::sc_gem5::scheduler.getCurTick());
 
 反方向也是同一条时间线。SC 发起 DMA 时，[TlmToGem5Bridge](../src/systemc/tlm_bridge/tlm_to_gem5.cc#L348) 先用 `peq.notify(trans, phase, delay)` 登记事务。到期后 `peq_cb()` 才处理 `BEGIN_REQ`，尝试向 gem5 发包。
 
-### 同一个 tick 里，SystemC 能运行多轮吗？
-
-可以。以图底部的 tick 100 为例，进程 A 写入信号，通道在更新阶段提交新值，值变化通知又唤醒进程 B。B 可以在下一轮 delta cycle 读到新值，此时仍是 tick 100。**调度轮次增加了，仿真时间保持不变。**
-
-源码中，[Scheduler::schedule](../src/systemc/core/scheduler.hh#L253) 把零延迟通知放进 `deltas`，把非零延迟通知按到期 tick 归入 `TimeSlot`，再将该时间槽作为 gem5 事件调度。[Scheduler::runReady](../src/systemc/core/scheduler.cc#L287) 依次处理就绪进程、通道更新和 delta 通知。
-
-### 分析传输时延时要注意什么？
+#### 分析传输时延时要注意什么？
 
 - gem5 → SC 的请求和 SC → gem5 路径上返回的 gem5 响应，都将 headerDelay 通过 sc_time::from_value 转成时间标注，然后清零 headerDelay 和 payloadDelay。
 - [源码注释](../src/systemc/tlm_bridge/gem5_to_tlm.cc#L411) 明确指出请求的 payloadDelay 被丢弃，期望 SC target 通过推迟 END_REQ 模拟数据接收时间。假设 XBar 传数据要 20 tick，target 只等 5 tick 就发 END_REQ，桥可能过早放行下一笔。分析带宽时要一起检查这两个时间。
