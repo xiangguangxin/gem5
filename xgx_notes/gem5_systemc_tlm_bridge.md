@@ -303,3 +303,15 @@ void NPU::compute()
 | DMA 第一笔有响应，后续响应堵住 | SC 是否结束前一笔响应，responseInProgress 是否清零 |
 
 跟踪时同时记录 curTick()、地址、Packet 指针、payload 指针和 phase。连续多次读同一地址时，用指针对照 packetMap 和 TlmSenderState，就能区分各笔仍在途的请求。
+
+### 源码细读：为什么 BridgeResponsePort 会收到请求？
+
+`ResponsePort` 按端口在事务中的角色命名。CPU 读 SystemC 设备寄存器时，桥在 gem5 总线一侧扮演应答方：同一个端口接收读请求，稍后送回读响应。Python 配置中的 `bridge.gem5` 对应 C++ 成员 `bridgeResponsePort`，这个映射可以在 `gem5_getPort("gem5")` 的分支里看到。
+
+1. XBar 的请求端口调用 `sendTimingReq(pkt)`，对端进入 `BridgeResponsePort::recvTimingReq(pkt)`。
+2. 端口执行 `return bridge.recvTimingReq(pkt);`。`bridge` 是构造时保存的外层桥对象引用。外层桥检查请求通道是否空闲，接受时用 `packet2payload` 准备 TLM 事务，再通过 initiator socket 发出 `BEGIN_REQ`。
+3. 在常见的异步响应路径上，SystemC target 返回 `BEGIN_RESP`。外层桥找到对应的 packet，准备好响应后调用 `bridgeResponsePort.sendTimingResp(packet)`，把读结果送回 XBar。
+
+请求和响应都可能遇到背压。若第 2 步请求通道正忙，端口把外层桥返回的 `false` 原样传给上游；通道释放后，桥调用 `sendRetryReq()` 通知上游重发。若第 3 步上游暂时收不下响应，则由上游稍后触发端口的 `recvRespRetry()`，端口转交外层桥重新发送响应。
+
+对照阅读：[端口类及其转发方法](../src/systemc/tlm_bridge/gem5_to_tlm.hh)、[外层桥的请求处理、响应处理和端口映射](../src/systemc/tlm_bridge/gem5_to_tlm.cc)。
