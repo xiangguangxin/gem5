@@ -13,7 +13,7 @@ for scenario in cold shared upgrade transfer; do
     out="m5out/learning/msi_$scenario"
     build/X86_MSI/gem5.opt --outdir="$out" \
         --debug-flags=ProtocolTrace --debug-file=protocol.log \
-        xgx_notes/learning_gem5/part3/msi_trace.py "$scenario" || break
+        xgx_notes/learning_gem5/part3_ruby_cache_coherence/msi_trace.py "$scenario" || break
     rg '0x1200' "$out/protocol.log"
     rg 'sources[01]\.(totalReads|totalWrites|totalReadLatency|totalWriteLatency)' "$out/stats.txt"
 done

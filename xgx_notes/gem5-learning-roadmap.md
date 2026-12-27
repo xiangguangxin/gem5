@@ -118,7 +118,7 @@ TimingSimpleCPU 是使用 timing 内存访问的简单顺序模型，不用于�
 
 先回答研究问题：需要协议状态机、共享数据争用、通信网络拥塞中的哪一项？
 
-- [MSI 基础](learning_gem5/part3/01_msi.md) → [Ruby 架构](learning_gem5/part3/02_ruby_architecture.md) → [SLICC](learning_gem5/part3/03_slicc.md) → [Sequencer](learning_gem5/part3/04_sequencer.md) → [MessageBuffer](learning_gem5/part3/05_message_buffer.md) → [L1 控制器](learning_gem5/part3/06_cache_controller.md) → [目录控制器](learning_gem5/part3/07_directory_controller.md) → [构建运行](learning_gem5/part3/08_config_and_run.md) → [ProtocolTrace](learning_gem5/part3/09_protocol_trace.md)。
+- [MSI 基础](learning_gem5/part3_ruby_cache_coherence/01_msi.md) → [Ruby 架构](learning_gem5/part3_ruby_cache_coherence/02_ruby_architecture.md) → [SLICC](learning_gem5/part3_ruby_cache_coherence/03_slicc.md) → [Sequencer](learning_gem5/part3_ruby_cache_coherence/04_sequencer.md) → [MessageBuffer](learning_gem5/part3_ruby_cache_coherence/05_message_buffer.md) → [L1 控制器](learning_gem5/part3_ruby_cache_coherence/06_cache_controller.md) → [目录控制器](learning_gem5/part3_ruby_cache_coherence/07_directory_controller.md) → [构建运行](learning_gem5/part3_ruby_cache_coherence/08_config_and_run.md) → [ProtocolTrace](learning_gem5/part3_ruby_cache_coherence/09_protocol_trace.md)。
 - Ruby 包含控制器、协议与网络；不要把它理解成 Classic L1 后面额外串接的一个部件。
 - 先用共享读、交替写、false sharing 验证协议行为，再研究 NoC。
 - Garnet 实验从合成流量入手，扫描注入率并找出饱和点；比较拓扑时控制节点数、链路宽度、频率、路由、VC 与缓冲深度，并说明资源预算差异。
