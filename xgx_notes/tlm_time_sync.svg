@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="810" viewBox="0 0 1280 810" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<rect x="0" y="0" width="1280" height="810" rx="14" fill="white" stroke="none" stroke-width="2"/>
+<text x="640" y="47" text-anchor="middle" font-size="31" fill="#152e49">gem5 与内置 SystemC 内核如何同步仿真时间</text>
+<rect x="32" y="79" width="386" height="137" rx="14" fill="#edf4ff" stroke="none" stroke-width="2"/>
+<text x="225" y="119" text-anchor="middle" font-size="25" fill="#145dc4">gem5 模型</text>
+<text x="225" y="158" text-anchor="middle" font-size="20" fill="#152e49">CPU、缓存、总线</text>
+<text x="225" y="190" text-anchor="middle" font-size="19" fill="#152e49">按目标 tick 调度事件</text>
+<path d="M225 216 v26" stroke="#145dc4" stroke-width="3"/><path d="M225 252 l-7 -12 h14Z" fill="#145dc4"/>
+<rect x="447" y="79" width="386" height="137" rx="14" fill="#eff2f7" stroke="none" stroke-width="2"/>
+<text x="640" y="119" text-anchor="middle" font-size="25" fill="#152e49">Gem5ToTlmBridge</text>
+<text x="640" y="158" text-anchor="middle" font-size="20" fill="#152e49">收到带延迟的 TLM 回调</text>
+<text x="640" y="190" text-anchor="middle" font-size="19" fill="#152e49">将 pec 排到当前 tick + delay.value()</text>
+<path d="M640 216 v26" stroke="#152e49" stroke-width="3"/><path d="M640 252 l-7 -12 h14Z" fill="#152e49"/>
+<rect x="862" y="79" width="386" height="137" rx="14" fill="#e5f7f3" stroke="none" stroke-width="2"/>
+<text x="1055" y="119" text-anchor="middle" font-size="25" fill="#007968">SystemC 调度器</text>
+<text x="1055" y="158" text-anchor="middle" font-size="20" fill="#152e49">定时通知按到期时间分组</text>
+<text x="1055" y="190" text-anchor="middle" font-size="19" fill="#152e49">将 TimeSlot 作为 gem5 事件调度</text>
+<path d="M1055 216 v26" stroke="#007968" stroke-width="3"/><path d="M1055 252 l-7 -12 h14Z" fill="#007968"/>
+<rect x="32" y="252" width="1216" height="103" rx="14" fill="#152e49" stroke="none" stroke-width="2"/>
+<text x="640" y="292" text-anchor="middle" font-size="25" fill="white">共享的 gem5 EventQueue    ·    按仿真时间调度事件</text>
+<text x="640" y="330" text-anchor="middle" font-size="21" fill="#deedff">gem5 的 curTick() 和 SystemC 的 sc_time_stamp().value() 读取同一个时间值</text>
+<text x="640" y="406" text-anchor="middle" font-size="25" fill="#152e49">一次读响应的时间线    /    BEGIN_RESP 的延迟为 30 tick</text>
+<path d="M85 463 H1190" stroke="#152e49" stroke-width="3" stroke-dasharray="none"/><path d="M1202 463 l-12 -7 v14Z" fill="#152e49"/>
+<rect x="156" y="440" width="138" height="46" rx="14" fill="#007968" stroke="none" stroke-width="2"/>
+<text x="225" y="471" text-anchor="middle" font-size="22" fill="white">tick 100</text>
+<text x="225" y="529" text-anchor="middle" font-size="22" fill="#007968">SC 发出 BEGIN_RESP</text>
+<text x="225" y="565" text-anchor="middle" font-size="19" fill="#152e49">桥立即排入 tick 130 的事件</text>
+<rect x="571" y="440" width="138" height="46" rx="14" fill="#145dc4" stroke="none" stroke-width="2"/>
+<text x="640" y="471" text-anchor="middle" font-size="22" fill="white">tick 115</text>
+<text x="640" y="529" text-anchor="middle" font-size="22" fill="#145dc4">执行其他已到期事件</text>
+<text x="640" y="565" text-anchor="middle" font-size="19" fill="#152e49">例如一次 CPU 唤醒</text>
+<rect x="986" y="440" width="138" height="46" rx="14" fill="#152e49" stroke="none" stroke-width="2"/>
+<text x="1055" y="471" text-anchor="middle" font-size="22" fill="white">tick 130</text>
+<text x="1055" y="529" text-anchor="middle" font-size="22" fill="#152e49">桥执行 pec 回调</text>
+<text x="1055" y="565" text-anchor="middle" font-size="19" fill="#152e49">尝试向 gem5 发送响应</text>
+<rect x="32" y="605" width="1216" height="175" rx="14" fill="#e5f7f3" stroke="none" stroke-width="2"/>
+<text x="640" y="643" text-anchor="middle" font-size="22" fill="#007968">放大 tick 100    /    SystemC 的 delta cycle（零时间调度轮次）</text>
+<rect x="100" y="665" width="290" height="55" rx="14" fill="white" stroke="#007968" stroke-width="2"/>
+<text x="245" y="701" text-anchor="middle" font-size="21" fill="#007968">执行就绪进程</text>
+<rect x="495" y="665" width="290" height="55" rx="14" fill="white" stroke="#007968" stroke-width="2"/>
+<text x="640" y="701" text-anchor="middle" font-size="21" fill="#007968">更新通道</text>
+<rect x="890" y="665" width="290" height="55" rx="14" fill="white" stroke="#007968" stroke-width="2"/>
+<text x="1035" y="701" text-anchor="middle" font-size="21" fill="#007968">处理零延迟通知</text>
+<path d="M390 692 H483" stroke="#007968" stroke-width="3" stroke-dasharray="none"/><path d="M495 692 l-12 -7 v14Z" fill="#007968"/>
+<path d="M785 692 H878" stroke="#007968" stroke-width="3" stroke-dasharray="none"/><path d="M890 692 l-12 -7 v14Z" fill="#007968"/>
+<text x="640" y="757" text-anchor="middle" font-size="20" fill="#152e49">若通知唤醒了进程，可以再运行一轮。整个过程中仿真时间仍为 tick 100。</text>
+</svg>

@@ -33,27 +33,36 @@ from m5.proxy import *
 
 
 class Gem5ToTlmBridgeBase(SystemC_ScModule):
+    # gem5 → SystemC，例如 CPU 读 NPU 寄存器。type 是 gem5 的对象类型名。
     type = "Gem5ToTlmBridgeBase"
+    # 这是抽象基类，接线时使用下方指定了 socket 位宽的具体类。
     abstract = True
+    # cxx_class 和 cxx_header 指定对应的 C++ 类及其声明所在的头文件。
     cxx_class = "sc_gem5::Gem5ToTlmBridgeBase"
     cxx_header = "systemc/tlm_bridge/gem5_to_tlm.hh"
 
+    # Parent.any 默认从父对象层级查找所属的 System，桥通过它调度响应事件。
     system = Param.System(Parent.any, "system")
 
+    # CPU 经 XBar 发来请求，桥通过这个端口接收，再把设备响应送回上游。
     gem5 = ResponsePort("gem5 response port")
+    # 桥向 XBar 公布的地址范围，可填写多个。地址命中时，XBar 把请求送到此桥。
     addr_ranges = VectorParam.AddrRange(
         [], "Addresses served by this port's TLM side"
     )
 
 
 class TlmToGem5BridgeBase(SystemC_ScModule):
+    # SystemC → gem5，例如 NPU 的 DMA 引擎读取 gem5 内存。
     type = "TlmToGem5BridgeBase"
     abstract = True
     cxx_class = "sc_gem5::TlmToGem5BridgeBase"
     cxx_header = "systemc/tlm_bridge/tlm_to_gem5.hh"
 
+    # 同样通过 Parent.any 获取所属的 gem5 System。
     system = Param.System(Parent.any, "system")
 
+    # 桥通过这个端口向 XBar 发起请求并接收响应。目标地址来自每笔 TLM 事务。
     gem5 = RequestPort("gem5 request port")
 
 
@@ -64,6 +73,7 @@ class Gem5ToTlmBridge32(Gem5ToTlmBridgeBase):
     cxx_header = "systemc/tlm_bridge/gem5_to_tlm.hh"
     override_create = True
 
+    # 桥通过此 socket 向 SystemC 设备发起请求。32 表示总线位宽，单位为 bit。
     tlm = TlmInitiatorSocket(32, "TLM initiator socket")
 
 
@@ -114,6 +124,7 @@ class TlmToGem5Bridge32(TlmToGem5BridgeBase):
     cxx_header = "systemc/tlm_bridge/tlm_to_gem5.hh"
     override_create = True
 
+    # 桥通过此 socket 接收 SystemC 发起方的请求，再从 gem5 端口转发。
     tlm = TlmTargetSocket(32, "TLM target socket")
 
 

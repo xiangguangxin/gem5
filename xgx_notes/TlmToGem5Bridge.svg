@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="515" viewBox="0 0 1280 515" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<rect x="0" y="0" width="1280" height="515" rx="14" fill="white" stroke="none" stroke-width="2"/>
+<text x="640" y="42" text-anchor="middle" font-size="28" fill="#007968">TlmToGem5Bridge   ·   Timing 读请求</text>
+<rect x="218" y="65" width="844" height="385" rx="14" fill="#e5f7f3" stroke="none" stroke-width="2"/>
+<rect x="15" y="95" width="190" height="322" rx="14" fill="#152e49" stroke="none" stroke-width="2"/>
+<text x="110" y="247" text-anchor="middle" font-size="24" fill="white">SystemC</text>
+<text x="110" y="282" text-anchor="middle" font-size="20" fill="white">DMA</text>
+<rect x="1075" y="95" width="190" height="322" rx="14" fill="#152e49" stroke="none" stroke-width="2"/>
+<text x="1170" y="247" text-anchor="middle" font-size="24" fill="white">gem5</text>
+<text x="1170" y="282" text-anchor="middle" font-size="20" fill="white">XBar / 内存</text>
+<rect x="245" y="96" width="240" height="96" rx="14" fill="white" stroke="#007968" stroke-width="2"/>
+<text x="365" y="138" text-anchor="middle" font-size="20" fill="#007968">nb_transport_fw</text>
+<text x="365" y="169" text-anchor="middle" font-size="17" fill="#152e49">BEGIN_REQ 进入 PEQ</text>
+<rect x="520" y="96" width="240" height="96" rx="14" fill="white" stroke="#007968" stroke-width="2"/>
+<text x="640" y="138" text-anchor="middle" font-size="20" fill="#007968">payload2packet</text>
+<text x="640" y="169" text-anchor="middle" font-size="17" fill="#152e49">压入 TlmSenderState</text>
+<rect x="795" y="96" width="240" height="96" rx="14" fill="white" stroke="#007968" stroke-width="2"/>
+<text x="915" y="138" text-anchor="middle" font-size="20" fill="#007968">sendTimingReq</text>
+<text x="915" y="169" text-anchor="middle" font-size="17" fill="#152e49">成功后回送 END_REQ</text>
+<rect x="245" y="318" width="240" height="96" rx="14" fill="white" stroke="#007968" stroke-width="2"/>
+<text x="365" y="360" text-anchor="middle" font-size="20" fill="#007968">sendBeginResp</text>
+<text x="365" y="391" text-anchor="middle" font-size="17" fill="#152e49">通知 DMA 读取结果</text>
+<rect x="520" y="318" width="240" height="96" rx="14" fill="white" stroke="#007968" stroke-width="2"/>
+<text x="640" y="360" text-anchor="middle" font-size="20" fill="#007968">popSenderState</text>
+<text x="640" y="391" text-anchor="middle" font-size="17" fill="#152e49">找回原 payload</text>
+<rect x="795" y="318" width="240" height="96" rx="14" fill="white" stroke="#007968" stroke-width="2"/>
+<text x="915" y="360" text-anchor="middle" font-size="20" fill="#007968">recvTimingResp</text>
+<text x="915" y="391" text-anchor="middle" font-size="17" fill="#152e49">检查响应通道</text>
+<path d="M205 144 H233" stroke="#007968" stroke-width="3" stroke-dasharray="none"/><path d="M245 144 l-12 -7 v14Z" fill="#007968"/>
+<path d="M245 366 H217" stroke="#007968" stroke-width="3" stroke-dasharray="8 5"/><path d="M205 366 l12 -7 v14Z" fill="#007968"/>
+<path d="M485 144 H508" stroke="#007968" stroke-width="3" stroke-dasharray="none"/><path d="M520 144 l-12 -7 v14Z" fill="#007968"/>
+<path d="M520 366 H497" stroke="#007968" stroke-width="3" stroke-dasharray="8 5"/><path d="M485 366 l12 -7 v14Z" fill="#007968"/>
+<path d="M760 144 H783" stroke="#007968" stroke-width="3" stroke-dasharray="none"/><path d="M795 144 l-12 -7 v14Z" fill="#007968"/>
+<path d="M795 366 H772" stroke="#007968" stroke-width="3" stroke-dasharray="8 5"/><path d="M760 366 l12 -7 v14Z" fill="#007968"/>
+<path d="M1035 144 H1063" stroke="#007968" stroke-width="3" stroke-dasharray="none"/><path d="M1075 144 l-12 -7 v14Z" fill="#007968"/>
+<path d="M1075 366 H1047" stroke="#007968" stroke-width="3" stroke-dasharray="8 5"/><path d="M1035 366 l12 -7 v14Z" fill="#007968"/>
+<text x="640" y="243" text-anchor="middle" font-size="23" fill="#007968">payload.get_data_ptr()   =   Packet.getPtr()</text>
+<text x="640" y="282" text-anchor="middle" font-size="21" fill="#152e49">gem5 将读出的数据写入 DMA 提供的缓冲区</text>
+<text x="640" y="490" text-anchor="middle" font-size="20" fill="#152e49">上排实线从左向右走请求，下排虚线从右向左走响应。两排访问同一块数据缓冲区。</text>
+</svg>
