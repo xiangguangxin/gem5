@@ -1,4 +1,4 @@
-# Part 5 · 第 1 章：Garnet 官方文档导读与本仓库源码地图
+# Part 5 · 01　Garnet 官方文档导读与本仓库源码地图
 
 > 前置阅读：[Ruby/SLICC](../part3_ruby_cache_coherence/03_slicc.md)、[消息与 MessageBuffer](../part3_ruby_cache_coherence/05_message_buffer.md)、[配置与运行](../part3_ruby_cache_coherence/08_config_and_run.md)。
 > 官方入口：[Garnet 2.0](https://www.gem5.org/documentation/general_docs/ruby/garnet-2/)。整理日期：2026-10-27。
@@ -145,7 +145,19 @@ NI 会将多目标消息拆成多个单播包。MSI 中一次向多个 Sharer �
 
 统计入口为 GarnetNetwork::regStats 和 NetworkInterface::incrementStats。关注 packets_injected、packets_received、average_packet_network_latency、average_packet_queueing_latency、average_packet_latency、average_hops，以及 flit 计数。
 
-本地 incrementStats 用 Tick 差累计网络与排队时间；比较结果时应核对统计单位、时钟与转换方式。网络时间还包含网络内部争用，queueing 时间包含源侧等待与目标侧交付等待，不能简单理解为“network 只有链路时间”。
+### 怎样从时间戳读懂延迟
+
+[NetworkInterface::incrementStats](../../../src/mem/ruby/network/garnet/NetworkInterface.cc) 对每个 flit 记账，只有 TAIL 或 HEAD_TAIL 同时计入 packet 统计。以尾 flit 为例，所有时间先统一为 Tick：
+
+| 统计项 | 本地计算方式 |
+|---|---|
+| 网络延迟 | 目标 NI 从链路取出时间 − 源 NI 创建 flit 时间 − 目标 NI 的一个时钟周期 |
+| 源端排队 | 源 NI 创建 flit 时间 − 消息的 getTime() |
+| 目标端排队 | 目标 NI 统计交付时间 − 从链路取出时间 |
+
+后两项相加得到 queueing latency。若目标队列已满，尾 flit 被取出后又等了 3 周期才交付，这 3 周期计入目标端排队。若它还在 Router 中等 credit，等待计入网络延迟。控制器之后处理消息的时间另算。
+
+[平均跳数](../../../src/mem/ruby/network/garnet/GarnetNetwork.cc) 按接收 flit 加权。假设一个单 flit 包走 1 跳，一个 5-flit 包走 3 跳，全部收到后 average_hops 为 (1×1 + 5×3) / 6 ≈ 2.67，按包平均则是 2。混合流量下要先选对分母。
 
 固定时长结束可能仍有在途流量，注入与接收数量不等不直接表示丢包。接收吞吐量应使用测量区间内的接收数除以对应时长，并说明是全网还是按节点归一化。VC 数增多通常也增加总缓冲资源，比较时记录资源预算。
 
@@ -158,3 +170,7 @@ NI 会将多目标消息拆成多个单播包。MSI 中一次向多个 Sharer �
 - 能把一次 MSI 事务的协议完成条件与网络传输完成条件分开解释。
 
 后续扩展方向：自定义路由、公平性、拥塞与饱和、异构宽度/时钟桥接。先完成单包路径和基础流量曲线，再修改网络机制。
+
+---
+
+[Part 5 目录](README.md) · 下一章 [02 MSI消息路径](02_msi_ruby_network.md)

@@ -1,8 +1,8 @@
-# Garnet 2.0 官方章节顺序导读
+# Part 5 · 07　Garnet 2.0 官方章节顺序导读
 
 > 来源：[gem5 官方 Garnet 2.0 页面](https://www.gem5.org/documentation/general_docs/ruby/garnet-2/)，核对日期：2026-10-28。
 > 本文按原页面正文标题的先后顺序编排，保留英文标题以便对照阅读；“官网要点”是简要概括，“本仓库说明”依据本地源码补充。本文不是全文逐句翻译，也不将本地扩展当作原文内容。
-> 原有 [Garnet 导读与源码地图](garnet.md) 保留，适合按学习路线阅读；本篇适合在阅读官网时按章节查阅。
+> 原有 [Garnet 导读与源码地图](01_garnet.md) 保留，适合按学习路线阅读；本篇适合在阅读官网时按章节查阅。
 
 ## 1. Garnet2.0: An On-Chip Network Model for Heterogeneous SoCs
 
@@ -68,7 +68,7 @@ src_outport 表示链路源 Router 的输出方向，dst_inport 表示目标 Rou
 | NetworkLink | 按链路时钟和延迟传递 flit |
 | CreditLink | 沿反方向传递缓冲额度和 VC 释放信息 |
 
-Python 配置也参与对象创建，不能将 GarnetNetwork 理解为独自创建并控制所有对象的中央转发器。组件间协作详见[五个核心组件专题](garnet_components_and_flits.md)。
+Python 配置也参与对象创建，不能将 GarnetNetwork 理解为独自创建并控制所有对象的中央转发器。组件间协作详见[五个核心组件专题](03_garnet_components_and_flits.md)。
 
 ## 5. Routing — 路由
 
@@ -88,7 +88,7 @@ Python 配置也参与对象创建，不能将 GarnetNetwork 理解为独自创�
 
 **本仓库说明：**一个输入 VC 保存当前包的状态，不要求完整包同时装入缓冲。包头建立输出关联，后续 flit 沿用关联；TAIL 离开后才触发该输入 VC 的释放。
 
-上游维护下游 VC 的 credit。发送一个 flit 扣一个额度，收到反馈后补回；没有额度就停止。与物理链路共享、背压和协议 Ack 的区别见[核心知识点第 7～9 节](garnet_core_concepts.md)。
+上游维护下游 VC 的 credit。发送一个 flit 扣一个额度，收到反馈后补回；没有额度就停止。与物理链路共享、背压和协议 Ack 的区别见[核心知识点第 7～9 节](06_garnet_core_concepts.md)。
 
 ## 7. Router Microarchitecture — 路由器微架构
 
@@ -149,3 +149,7 @@ ordered VNet 的实现是轮询配合 send_allowed 的顺序检查，不宜将�
 **本仓库说明：**本节原页面只给教程入口，不是一份完整构建实验。进一步阅读[官方合成流量教程](https://www.gem5.org/documentation/general_docs/ruby/garnet_synthetic_traffic/)，并对照 [garnet_synth_traffic.py](../../../configs/example/garnet_synth_traffic.py) 和 [Garnet_standalone.py](../../../configs/ruby/Garnet_standalone.py)。
 
 独立流量测试需要匹配 Garnet_standalone 协议构建；教学 MSI 默认 SimpleNetwork 的配置不是同一个实验系统。建议从单源单目标低负载开始，再扫描注入率并记录接收吞吐量与延迟。本文未执行这些实验，不提供已验证的运行结果。
+
+---
+
+上一章 [06 性能与综合练习](06_garnet_core_concepts.md) · [Part 5 目录](README.md)

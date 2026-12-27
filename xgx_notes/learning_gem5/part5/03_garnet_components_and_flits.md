@@ -1,6 +1,6 @@
-# Part 5 · 第 4 章：Garnet 五个核心组件与 Packet/Flit 的完整旅程
+# Part 5 · 03　Garnet 五个核心组件与 Packet/Flit 的完整旅程
 
-> 前置阅读：[MSI 消息发送链路](msi_ruby_network.md)、[核心知识点详解](garnet_core_concepts.md)。
+> 前置阅读：[MSI 消息发送链路](02_msi_ruby_network.md)。
 > 本文依据当前仓库源码解释基础同频、同宽网络，异构宽度与时钟桥接仅列作扩展。图表是原理示意，本次未运行仿真。
 
 ## 1. 五个组件分别解决什么问题
@@ -77,16 +77,16 @@ InputUnit 缓冲 flit，包头计算方向；SwitchAllocator 检查下游资源�
 
 ### 3.2 一条包头的处理路径
 
-假设 HEAD 从 West 输入 VC2 进入，要向 East：
+设每个 VNet 有 4 个 VC，包 P 属于 VNet 2，可选编号为 VC8～VC11。假设 HEAD 从 West 输入 VC8 进入，要向 East：
 
-1. 输入 VC2 从 IDLE 转为 ACTIVE，计算并保存 outport=East。
+1. 输入 VC8 从 IDLE 转为 ACTIVE，计算并保存 outport=East。
 2. flit 等到可参与交换仲裁的时间；多周期 Router 会推迟该时间。
 3. 检查 East 对应 VNet 是否有空闲下游 VC。
 4. 输入级仲裁选择一个 VC 提交请求，输出级仲裁选择获胜输入。
-5. 为包分配下游 VC，例如 VC7，扣减其 credit，发出 HEAD。
-6. BODY/TAIL 沿用保存的输出方向和 VC7，无须每个 flit 重新计算路由。
+5. 为包分配下游 VC，例如 VC9，扣减其 credit，发出 HEAD。
+6. BODY/TAIL 沿用保存的输出方向和 VC9，无须每个 flit 重新计算路由。
 
-VC2 是本跳输入资源，VC7 是下游输入资源；包每跳可以使用不同 VC 编号。尾 flit 离开本跳输入 VC 后，本跳释放该输入 VC，并通知上游。
+VC8 是本跳输入资源，VC9 是下游输入资源；包每跳可以使用不同 VC 编号。尾 flit 离开本跳输入 VC 后，本跳释放该输入 VC，并通知上游。
 
 ### 3.3 路由计算与仲裁的区别
 
@@ -266,4 +266,8 @@ flit 在 NI 的输出缓冲等待，各自逐周期竞争发送机会；到每�
 - 为什么普通 credit 不代表 VC 已可分配给新包？
 - 为什么当前实现的“重组”不需要逐字节复制所有 flit 的内容？
 
-后续详细的等待、时序、仲裁和性能影响见[核心知识点详解](garnet_core_concepts.md)。教学 MSI 当前默认使用 SimpleNetwork；本篇描述的是接入 Garnet 后的数据路径，实际配置切换见[MSI 消息发送链路](msi_ruby_network.md)。
+后续详细的等待、时序、仲裁和性能影响见[核心知识点详解](06_garnet_core_concepts.md)。教学 MSI 当前默认使用 SimpleNetwork；本篇描述的是接入 Garnet 后的数据路径，实际配置切换见[MSI 消息发送链路](02_msi_ruby_network.md)。
+
+---
+
+上一章 [02 MSI消息路径](02_msi_ruby_network.md) · [Part 5 目录](README.md) · 下一章 [04 流控与背压](04_garnet_flow_control_basics.md)

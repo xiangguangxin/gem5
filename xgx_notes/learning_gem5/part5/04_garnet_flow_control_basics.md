@@ -1,4 +1,4 @@
-# Garnet 入门：NI、Router、VC、Credit 与背压怎样协作
+# Part 5 · 04　Garnet 入门：NI、Router、VC、Credit 与背压怎样协作
 
 > 本文将这些机制放在同一条消息路径中讲解，重点回答“数据放在哪里、谁决定发送、为什么停下来、又如何恢复”。实现依据当前仓库 Garnet；例子用于解释原理，未执行仿真。
 
@@ -279,9 +279,9 @@ HEAD 已离开、BODY 还没到时，缓冲可能为空，但 VC 仍服务原包
 
 ### 5.4 本跳与下游 VC 编号可以不同
 
-例如 B 的输入 VC2 中的包要去 C，B 为它申请到 C 的输入 VC5。包在 B 保存的关联为“输出 East，下游 VC5”；发送时携带下一跳所需 VC 编号。
+设每个 VNet 有 4 个 VC，包 P 属于 VNet 2，可选编号为 VC8～VC11。例如 B 的输入 VC8 中的包要去 C，B 为它申请到 C 的输入 VC9。包在 B 保存的关联为“输出 East，下游 VC9”；发送时携带下一跳所需 VC 编号。
 
-VC2/VC5 是局部资源编号，不是包沿全程固定占有的编号，也不是为某个 CPU 永久专用的线路。
+VC8/VC9 是局部资源编号，不是包沿全程固定占有的编号，也不是为某个 CPU 永久专用的线路。
 
 ### 5.5 VNet 与 VC 的区别
 
@@ -304,9 +304,9 @@ VNet 2 → VC8～VC11
 
 | B 跟踪的下游资源 | 剩余 credit 示例 | 含义 |
 |---|---:|---|
-| C 的 West/VC0 | 4 | 还能预留 4 个 flit 槽位 |
-| C 的 West/VC1 | 2 | 还能预留 2 个 flit 槽位 |
-| C 的 West/VC2 | 0 | 当前不能继续向这个已分配 VC 发送 |
+| C 的 West/VC8 | 4 | 还能预留 4 个 flit 槽位 |
+| C 的 West/VC9 | 2 | 还能预留 2 个 flit 槽位 |
+| C 的 West/VC10 | 0 | 当前不能继续向这个已分配 VC 发送 |
 
 额度不能跨 VC 随意混用。是否可以让一个新包使用某个 VC，还需检查该 VC 是否空闲，不能只看 credit 是否为正。
 
@@ -338,20 +338,37 @@ C 从该输入 VC 移出 F0 后，产生对应 credit，经 CreditLink 返回；
 
 credit 是缓冲容量反馈，MSI 的 InvAck/PutAck 则是协议动作确认，不能互相替代。
 
-## 7. 一个包怎样分配 VC 并逐跳传输
+## 7. 逐周期推演：第 5 个 flit 要等吗？
 
-假设 P 从 B 的输入 VC2 到达，要经 East 输出前往 C：
+沿用第 5 节的 B → C，B 的输入 VC8 对应 C 的输入 VC9。B 从 VC8 取出一个 flit 时，同时做两笔记录：
 
-1. HEAD 到达 B，B 将输入 VC2 标为 ACTIVE，计算 outport=East。
-2. 等 flit 达到可仲裁时间，并满足消息顺序条件。
-3. 包头需要 C 中属于同一 VNet 的空闲 VC。本地实现把输出 VC 分配合入交换分配，在仲裁获胜后建立关联。
-4. 假设分到 C 的 VC5，B 将该下游资源标为已分配，发送 HEAD 并扣一个 credit。
-5. BODY/TAIL 沿用 East/VC5，逐个检查 credit、竞争发送机会。
-6. flit 离开 B 的输入 VC2 后，B 向自己的上游 A 返回 credit。
-7. C 从输入 VC5 移出 flit 后，C 向 B 返回 credit。
-8. TAIL 离开各跳输入 VC 时，分别触发各跳的 free signal；这些释放不是全网同时发生。
+- 向前一跳 A **返还** VC8 的一个槽位。
+- 从 East 输出为 **C 的 VC9 扣除** 一个槽位。只有 C 返回的 credit 能补回这笔额度。
 
-一个 Router 因此同时扮演接收方和发送方：它向前一跳反馈自己的缓冲空间，又跟踪后一跳给自己的额度。
+下面只跟踪第二笔。假设同频同宽，两个 Router 的 latency 均为 1，数据和 credit 链路的 latency 也均为 1。C 的 VC9 深度为 4，B 每周期都有下一个 flit 就绪，沿途无竞争，C 能立即转发。周期 0 从 B 的 HEAD 赢得交换仲裁算起。
+
+| 周期 | B 收到的反馈 | B 转发 | B 记录的剩余额度（周期末） | C 从 VC9 移出 |
+|---:|---|---|---:|---|
+| 0 | — | HEAD | 3 | — |
+| 1 | — | BODY1 | 2 | — |
+| 2 | — | BODY2 | 1 | HEAD |
+| 3 | — | BODY3 | 0 | BODY1 |
+| 4 | HEAD | TAIL | 0 | BODY2 |
+| 5 | BODY1 | — | 1 | BODY3 |
+| 6 | BODY2 | — | 2 | TAIL，释放输入 VC9 |
+| 7 | BODY3 | — | 3 | — |
+| 8 | TAIL，带 free signal | — | 4 | — |
+
+**为什么 HEAD 的反馈在周期 4 到达？** 对照源码，沿一次往返逐步计时：
+
+1. 周期 0，[CrossbarSwitch](../../../src/mem/ruby/network/garnet/CrossbarSwitch.cc) 将 HEAD 的链路就绪时间设为下一周期。
+2. 周期 1，[NetworkLink](../../../src/mem/ruby/network/garnet/NetworkLink.cc) 取走 HEAD，按链路延迟安排 C 在周期 2 唤醒。
+3. 周期 2，C 转发 HEAD。[InputUnit::increment_credit](../../../src/mem/ruby/network/garnet/InputUnit.cc) 安排反向链路在周期 3 启动，反馈再走 1 周期。
+4. 周期 4，B 的 [Router::wakeup](../../../src/mem/ruby/network/garnet/Router.cc) 先让 OutputUnit 处理反馈，再执行交换仲裁。额度先从 0 变 1，TAIL 当周期就能发，发完又变成 0。
+
+**只把反向链路延迟改为 2**，首个反馈就推迟到周期 5。周期 4 即使 East 空闲，TAIL 也得多等一拍。可见包长超过缓冲深度时，是否停顿取决于额度能否及时补回。
+
+再看释放时刻。周期 4，B 可释放自己的输入 VC8。周期 6，C 释放输入 VC9。直到周期 8，B 才能把这个 VC9 分给新包。周期 5～7 虽然已有额度，VC9 仍归原包。这个时序针对 Router 之间的一跳，源 NI 的 wakeup 先调用 scheduleOutputLink，再处理返回的 credit，因此本轮刚收到的额度要等后续调度才能使用。
 
 ## 8. 背压传播：下游停住，为什么上游也会停
 
@@ -455,4 +472,8 @@ A 的额度随后耗尽，无法向 B 发；A 的输入 VC 继续积压。最终
 8. 多播部分目标已完成后遇到 VC 不足会重发全部吗？——已处理目标已记录，消息保留用于剩余目标重试。
 9. m_size、msgSize、m_width 分别是什么？——包的 flit 总数、整条消息建模字节数、当前 flit 的建模宽度。
 
-更详细的流水线、仲裁和统计口径见[核心知识点详解](garnet_core_concepts.md)，五个网络组件整体关系见[组件与 Packet/Flit 专题](garnet_components_and_flits.md)。
+更详细的流水线、仲裁和统计口径见[核心知识点详解](06_garnet_core_concepts.md)，五个网络组件整体关系见[组件与 Packet/Flit 专题](03_garnet_components_and_flits.md)。
+
+---
+
+上一章 [03 组件与拆包](03_garnet_components_and_flits.md) · [Part 5 目录](README.md) · 下一章 [05 交换仲裁](05_garnet_switch_arbitration.md)

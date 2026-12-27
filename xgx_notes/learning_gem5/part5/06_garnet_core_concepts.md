@@ -1,6 +1,6 @@
-# Part 5 · 第 3 章：Garnet 核心知识点详解
+# Part 5 · 06　Garnet 核心知识点详解
 
-> 前置阅读：[Garnet 导读](garnet.md)、[MSI 的消息发送链路](msi_ruby_network.md)。
+> 前置阅读：[Garnet 导读](01_garnet.md)、[MSI 的消息发送链路](02_msi_ruby_network.md)。
 > 本文逐项讲解概念、工作过程、具体例子及性能影响，源码入口与掌握标准作为辅助。实现细节依据当前仓库 Garnet。实验部分是建议，尚未运行；以下时序示例均明确其假设，不代替仿真结果。
 
 ## 1. 学习重点总表
@@ -91,20 +91,20 @@ Router::wakeup 依次调用输入单元、输出单元、交换分配器和交�
 
 ### 3.2 包头在 Router 中经历什么
 
-假设包 P 从 West 输入，要往 East 输出：
+设每个 VNet 有 4 个 VC，包 P 属于 VNet 2，可选编号为 VC8～VC11。包 P 从 West 输入，要往 East 输出：
 
 ```text
-West 输入 VC3：P 的 HEAD 到达
- → 将 VC3 从 IDLE 标为 ACTIVE
- → RC 算出 outport=East，记录在输入 VC3 中
+West 输入 VC8：P 的 HEAD 到达
+ → 将 VC8 从 IDLE 标为 ACTIVE
+ → RC 算出 outport=East，记录在输入 VC8 中
  → 等待该 flit 达到 SA 就绪时间
  → 检查 East 是否有属于该 VNet 的空闲下游 VC
- → SA 获胜，分配 outvc=VC5
- → 从 VC3 取出 HEAD，扣减 East/VC5 的 credit
- → HEAD 穿过 Crossbar，向下游发送时携带 VC5
+ → SA 获胜，分配 outvc=VC9
+ → 从 VC8 取出 HEAD，扣减 East/VC9 的 credit
+ → HEAD 穿过 Crossbar，向下游发送时携带 VC9
 ```
 
-后续 BODY/TAIL 在当前输入 VC3 中沿用 outport=East、outvc=VC5，不为每个 BODY 重新查路由。VC5 对下一跳来说就是输入 VC 编号；当前跳的 VC3 不会作为全程身份保留。
+后续 BODY/TAIL 在当前输入 VC8 中沿用 outport=East、outvc=VC9，不为每个 BODY 重新查路由。VC9 对下一跳来说就是输入 VC 编号；当前跳的 VC8 不会作为全程身份保留。
 
 ### 3.3 Router 为什么会成为瓶颈
 
@@ -522,3 +522,7 @@ NI 负责端点接入；Packet/Flit 决定传输粒度；Topology/Routing 决定
 | 参数比较 | 固定其余参数，分别改变 VC、宽度或 router latency | 解释低负载延迟与接收吞吐量变化，注明资源预算 |
 
 实验前核对构建协议与网络配置。合成流量使用 Garnet_standalone；教学 MSI 默认仍是 SimpleNetwork。记录预热、测量区间、随机种子、注入/接收数量、统计单位和未完成流量，避免把建议当作已验证结果。
+
+---
+
+上一章 [05 交换仲裁](05_garnet_switch_arbitration.md) · [Part 5 目录](README.md) · 下一章 [07 官网对照](07_garnet_official_order.md)

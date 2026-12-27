@@ -1,6 +1,6 @@
-# Garnet Router 的两级交换仲裁与 Round-Robin 伪代码
+# Part 5 · 05　Garnet Router 的两级交换仲裁与 Round-Robin 伪代码
 
-> 前置阅读：[流控入门](garnet_flow_control_basics.md)、[核心知识点详解](garnet_core_concepts.md)。
+> 前置阅读：[流控入门](04_garnet_flow_control_basics.md)。
 > 本文对照当前仓库 SwitchAllocator 实现整理。伪代码省略统计、事件调度和部分接口细节；例子是手推示意，不是仿真日志。
 
 ## 1. 仲裁决定谁能在本轮通过
@@ -78,6 +78,8 @@ Round-Robin 通过一个持久指针记录下一轮从哪里开始扫描，遇�
 3. ordered VNet 中，不能越过同一输入、同 VNet 内更早到达且已就绪、请求同一输出的包。
 
 流水线是否达到 SA 就绪时间由 need_stage 等逻辑检查。顺序限制是局部条件，不能理解成全网所有消息的全局 FIFO。
+
+例如，同一输入的 VC8 和 VC9 都已到达 SA 阶段，属于同一 ordered VNet，且都请求 East。较早的 VC8 缺 credit，较晚的 VC9 有 credit。VC8 过不了额度检查，VC9 也过不了顺序检查，因为检查较早候选时只看 SA 就绪、输出方向和入队时间。若 VC9 改请求 North，这条顺序限制就不再阻挡它。
 
 因此“轮询仲裁”不是无条件让每个 VC 严格轮流发送。无 credit、未就绪或受顺序限制的 VC 都可能继续等待。
 
@@ -239,3 +241,7 @@ SA-II：North 选择 I0，East 选择 I1
 配合 [SwitchAllocator.hh](../../../src/mem/ruby/network/garnet/SwitchAllocator.hh) 查看持久状态与数组。
 
 自检：能解释 SA-I 赢家为什么仍会落选，为什么落选不推进 VC 指针，为什么两级不固定等于两周期，以及为什么 North 空闲时 B 仍可能无法在本轮通过。
+
+---
+
+上一章 [04 流控与背压](04_garnet_flow_control_basics.md) · [Part 5 目录](README.md) · 下一章 [06 性能与综合练习](06_garnet_core_concepts.md)
