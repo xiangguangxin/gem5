@@ -38,6 +38,19 @@ flowchart TB
 
 RubySequencer 继承 RubyPort 的端口逻辑。图中 CPU 和 Sequencer 之间的一条边包含收请求与回响应两个方向。若 L1 在 S 或 M 命中，控制器可直接回调，跳过目录和网络。
 
+## 同一条 Load，为什么有时看不到网络消息？
+
+设 A 连续读 X 两次，第二次在第一次完成后发出，中间没有失效或替换。沿路径找两次访问的分叉点：
+
+| 观察位置 | 第一次读，A 为 I，目录为 I | 第二次读，A 为 S |
+|---|---|---|
+| Sequencer | 登记 Packet，发 RubyRequest | 同样登记并发 RubyRequest |
+| L1 的 mandatory_in | 触发 Load，分配缓存项和 TBE | 触发 Load，已有可读副本 |
+| 网络和目录 | GetS 到目录，目录读内存并回 Data | 无需访问目录 |
+| L1 回调 | 数据到达后执行 externalLoadHit | 在本次转换中执行 loadHit |
+
+两个动作最终都调用 `readCallback`。若日志里有 Load 和完成回调，却没有 GetS，先看 Load 的起始状态。若连第二个 Load 都没有，检查第二笔是否在首笔回调前已被 [Sequencer 合并处理](04_sequencer.md)。
+
 ## 哪些操作跨越了仿真时间
 
 ```mermaid

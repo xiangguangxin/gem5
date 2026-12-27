@@ -66,6 +66,18 @@ stateDiagram-v2
 
 `DataDirNoAcks` 表示**此刻剩余确认数为零**。若数据来自旧持有者，则走 `DataOwner`。完成写未命中或升级的动作是 `externalStoreHit`，它调用 `writeCallback`。对照[响应解码](../../../src/learning_gem5/part3/MSI-cache.sm#L319)和[写转换](../../../src/learning_gem5/part3/MSI-cache.sm#L743)可以看到，最后一条确认直接结束事务。
 
+### 三核练习：一条确认早到，一条晚到
+
+把共享集合扩展为 {A, B, C}。A 写 X，目录移除 A 后向 B、C 发 Inv。试着先遮住最后两列，按 [响应端口](../../../src/learning_gem5/part3/MSI-cache.sm#L343) 的判断顺序推演。
+
+| A 收到的消息 | 处理前计数 | 触发事件 | 处理结果 |
+|---|---:|---|---|
+| B 的 InvAck | 0 | InvAck | 减为 −1，保持 SM_AD |
+| 目录的 Data，Acks=2 | −1 | DataDirAcks | 2 + (−1) = 1，填入数据，进入 SM_A |
+| C 的 InvAck | 1 | LastInvAck | 完成写，释放 TBE，进入 M |
+
+数据到达前，负数的绝对值记录已经提前收到的确认数。数据到达后才知道应收总数，二者相加得到剩余数。最后一次判断发生在减法之前，看到 1 就能确定本条是最后一条，所以日志里无需再出现一次计数为 0 的普通 InvAck。
+
 ## 逐出期间为什么还要保留数据
 
 发出 `PutS` 或 `PutM` 时，目录可能已经转发了其他核的请求。L1 必须能处理这些在途消息，直到收到 `PutAck` 才释放缓存项。

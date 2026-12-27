@@ -43,7 +43,7 @@ sequenceDiagram
     A-->>Q: readCallback · IS_D → S
 ```
 
-一条消息在两端有不同的名字。目录发送 `Data`，L1 的 `response_in` 根据发送者和确认计数将其解码为 `DataDirNoAcks`。L1 填入数据，调用 `externalLoadHit`，释放事务表项。查源码时可沿 `in_port → trigger → transition → action` 逐步定位。
+一条消息在两端有不同的名字。目录发送 `Data`，L1 的 `response_in` 根据发送者和确认计数将其解码为 `DataDirNoAcks`。L1 先填入数据，再释放事务表项，然后通过 `externalLoadHit` 回调 Sequencer，最后弹出响应消息。查源码时可沿 `in_port → trigger → transition → action` 逐步定位。
 
 ## 三条虚拟网络怎样分工
 
@@ -61,6 +61,17 @@ sequenceDiagram
 ## 源码问题 · 区分消息字段与事件
 
 在 `sendFwdGetM` 中，目录把原请求者保存在 `RequestMsg.Requestor`，把旧持有者写入 `Destination`。旧持有者收到的消息类型是 `GetM`，在转发端口触发 `FwdGetM` 事件。它向原请求者发送 `ResponseMsg`，以 `Sender` 标出自己。接收方据此识别 `DataOwner`。
+
+### 跟着一条 Inv 找到确认的接收者
+
+A 与 B 都是共享者，A 要写。为什么 B 收到目录发来的 Inv，却把确认交给 A？沿两个动作查看字段的赋值：
+
+| 动作 | 读取的字段 | 发出的消息 |
+|---|---|---|
+| 目录 [sendInvToSharers](../../../src/learning_gem5/part3/MSI-dir.sm#L365) | GetM 的 Requestor 是 A，剩余 Sharers 为 {B} | Inv 的 Requestor 为 A，Destination 为 {B} |
+| B 的 [sendInvAcktoReq](../../../src/learning_gem5/part3/MSI-cache.sm#L554) | Inv 的 Requestor 是 A | InvAck 的 Sender 为 B，Destination 为 {A} |
+
+`Destination` 决定当前消息送去哪，`Requestor` 保留发起这笔事务的身份。目录负责算出应收几条确认，A 的 TBE 负责记录还差几条。查找确认的消费位置时，从 A 的 `response_in` 开始。
 
 ## 从协议文件生成 C++
 

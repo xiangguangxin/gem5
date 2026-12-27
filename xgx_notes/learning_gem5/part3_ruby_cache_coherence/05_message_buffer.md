@@ -68,6 +68,18 @@ SLICC 的 `enqueue(request_out, RequestMsg, 1)` 表示一个控制器周期。�
 
 教学 MSI 的 `stall` 可直接从转换规则中识别。其余三项是 MessageBuffer 提供的通用机制。`stallMessage` 调用 `dequeue(current_time, false)` 时仍可能触发出队回调。排查时要继续查阻塞表和恢复调用点。
 
+## 队首一直不动，控制器怎么继续工作？
+
+设 A 已发 GetM，处于 `IM_AD`。目录随后把 B 的 GetM 转给 A，转发比 A 等待的 Data 更早到达。对照 [L1 转换](../../../src/learning_gem5/part3/MSI-cache.sm#L739) 逐步观察两个输入队列。
+
+| 处理机会 | forward_in 队首 | response_in 队首 | A 的动作 |
+|---|---|---|---|
+| 转发先到 | FwdGetM | 空 | 暂停转发，消息留在原队列 |
+| 目录数据就绪 | 仍是 FwdGetM | Data，无待收确认 | 先处理响应，完成自己的写，进入 M |
+| 再次扫描 | 仍是 FwdGetM | 空 | 把更新后的数据给 B，弹出转发，进入 I |
+
+表中每行表示一次处理机会，多次扫描可以发生在同一周期。若把两类消息塞进只能查看队首的同一个 FIFO，后面的 Data 就可能被前面的转发挡住，而转发恰好又要等 Data。分开队列让解除等待的消息有机会先被处理。
+
 ## 源码索引
 
 
