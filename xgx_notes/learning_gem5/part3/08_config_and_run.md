@@ -1,6 +1,6 @@
-# 第 4 章 · 构建 MSI 并验证一笔事务
+# 08 · 构建 MSI 并运行测试
 
-[系统架构](README.md) · [上一章 · 目录控制器](directory_controller.md) · [事务时序速查](gem5_MSI_guide.md)
+[系统架构](02_ruby_architecture.md) · [上一章 · 目录控制器](07_directory_controller.md) · [事务时序速查](A01_msi_reference.md)
 
 从仓库根目录执行命令。先用 RubyTester 检查数据，再按地址核对状态转换，最后用双核程序观察共享访问。每次运行使用独立的输出目录。
 
@@ -29,7 +29,7 @@ fi
 ```
 
 ```bash
-scons build/X86_MSI/gem5.opt -j4
+scons build/X86_MSI/gem5.opt -j2
 ```
 
 ```bash
@@ -63,16 +63,7 @@ rg -n 'Load|Store|GetS|GetM|Data|InvAck|MemData' \
   m5out/learning/r5_trace/protocol.log
 ```
 
-选一个出现 `I → IS_D` 的块地址，用 `rg -F` 搜索该地址的完整文本。保留控制器类型、编号、时间和事件，按下表核对冷读。以下为源码推导的预期顺序。
-
-| 控制器 | 事件 | 转换 | 检查点 |
-|---|---|---|---|
-| 请求 L1 | Load | I → IS_D | 发出 GetS |
-| 目录 | GetS | I → S_m | 发起内存读，登记共享者 |
-| 目录 | MemData | S_m → S | 发回 Data |
-| 请求 L1 | DataDirNoAcks | IS_D → S | 填充缓存并完成读回调 |
-
-若目录起初为 M，继续查旧 Owner 的 `FwdGetS` 和请求者的 `DataOwner`。若日志缺失，检查输出目录、文件名和调试标志。
+按地址筛选日志并对照[四组实验](09_protocol_trace.md)。若日志缺失，先核对输出目录和调试标志。
 
 ```bash
 build/X86_MSI/gem5.opt --debug-help
@@ -83,8 +74,10 @@ build/X86_MSI/gem5.opt --debug-help
 [simple_ruby.py](../../../configs/learning_gem5/part3/simple_ruby.py) 用两个 X86TimingSimpleCPU 运行同一多线程程序，内存改用 MemCtrl 和 DDR3。[msi_caches.py](../../../configs/learning_gem5/part3/msi_caches.py) 为每核建立一个 Sequencer 和统一 L1。三个控制器各接一个 Switch，交换节点之间通过有向链路全互连。
 
 ```bash
-ls -l tests/test-progs/threads/bin/x86/linux/threads
+readelf -l tests/test-progs/threads/bin/x86/linux/threads | rg interpreter
 ```
+
+仓库的 threads 二进制需要 x86-64 动态加载器和共享库。在 ARM 主机上若缺少 `/lib64/ld-linux-x86-64.so.2`，程序会在加载阶段退出。可以直接运行[定向实验](09_protocol_trace.md)，这四组访问由 PyTrafficGen 发出。
 
 ```bash
 build/X86_MSI/gem5.opt \
@@ -102,7 +95,7 @@ rg -n 'hit|miss|latency' m5out/learning/r5_threads/stats.txt
 
 `config.ini` 和 `config.json` 记录实际实例及参数，`stats.txt` 汇总计数和延迟。要观察伪共享，可在脚本路径之前加入第 3 步的两个调试参数，查找同一行反复转移写权限的记录。判断伪共享还需确认线程访问的是行内不同变量。
 
-## 练习 R5 · 扩大检查规模
+## 扩展实验 · 扩大检查规模
 
 复制脚本到原目录，沿用相同的模块搜索路径。
 
@@ -119,7 +112,7 @@ build/X86_MSI/gem5.opt \
   configs/learning_gem5/part3/ruby_test_lab.py
 ```
 
-记录退出原因和随机种子。若出现数据错误或死锁，用相同种子采集日志，按出错地址查最后一次成功的转换，再检查[输入队列与资源](ruby_message_source.md)。比较不同运行的时间时先核对 tick 单位，`ruby_test.py` 显式设置每 tick 为 1 ns。
+记录退出原因和随机种子。若出现数据错误或死锁，用相同种子采集日志，按出错地址查最后一次成功的转换，再检查[输入队列与资源](05_message_buffer.md)。比较不同运行的时间时先核对 tick 单位，`ruby_test.py` 显式设置每 tick 为 1 ns。
 
 ## 常见问题
 
@@ -132,18 +125,5 @@ build/X86_MSI/gem5.opt \
 | 测试没有正常完成 | 退出原因、数据检查错误、panic、死锁检测信息 |
 | trace 文件找不到 | outdir、debug-file 参数及 debug flag 是否正确 |
 | tick 数字看起来差了 1000 倍 | 全局 tick 单位是否不同 |
-| MI_example 构建跑 MSI 脚本失败 | 协议 build 与配置模块是否匹配 |
 
-## 可选对照 · MI_example
-
-使用[已有构建选项](../../../build_opts/X86_MI_example)编译对照协议。
-
-```bash
-scons build/X86_MI_example/gem5.opt -j4
-```
-
-在同目录复制 `simple_ruby.py` 为 `simple_mi.py`，把副本中的导入改为 `from ruby_caches_MI_example import MyCacheSystem`。用匹配的[配置模块](../../../configs/learning_gem5/part3/ruby_caches_MI_example.py)运行同一程序。
-
-```bash
-build/X86_MI_example/gem5.opt --outdir=m5out/learning/r5_mi configs/learning_gem5/part3/simple_mi.py
-```
+下一章用[四组定向访问](09_protocol_trace.md)复现冷读、共享读、写升级和所有权转移。

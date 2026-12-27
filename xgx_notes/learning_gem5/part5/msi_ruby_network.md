@@ -1,6 +1,6 @@
 # Part 5 · 第 2 章：MSI 如何通过 Ruby Network 发送消息
 
-> 前置阅读：[Ruby/SLICC](../part3/ruby_slicc.md)、[消息与 MessageBuffer](../part3/ruby_message_source.md)、[Garnet 导读](garnet.md)。
+> 前置阅读：[Ruby/SLICC](../part3/03_slicc.md)、[消息与 MessageBuffer](../part3/05_message_buffer.md)、[Garnet 导读](garnet.md)。
 > 本文沿当前仓库的教学 MSI 追踪 GetM，从协议动作到目标控制器。当前教学配置使用 SimpleNetwork；Garnet 的对应路径单独说明。本次整理依据源码，未运行仿真。
 
 ## 1. 先看完整路径

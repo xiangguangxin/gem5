@@ -1,6 +1,6 @@
-# 事务速查 · 从一条缓存行看两端状态
+# A01 · 事务速查 · 从一条缓存行看两端状态
 
-[系统架构](README.md) · [L1 转换](cache_controller.md) · [目录转换](directory_controller.md) · [采集日志](config_and_run.md)
+[系统架构](02_ruby_architecture.md) · [L1 转换](06_cache_controller.md) · [目录转换](07_directory_controller.md) · [实验日志](09_protocol_trace.md)
 
 先用块地址筛选日志，再区分控制器编号。下表从同一个 L1 的角度列出稳定状态变化。图中的 A、B 是两个 L1，D 是目录。箭头表示消息依赖，实际到达顺序取决于延迟。
 
@@ -15,10 +15,6 @@
 | M → I | FwdGetM | 向请求者发送 Data | 释放缓存项 |
 | S → I | Inv | 向请求者发送 InvAck | 释放缓存项 |
 | S / M → I | Replacement | 发 PutS / PutM，分别进入 SI_A / MI_A | 收到 PutAck |
-
-## A 和 B 先后读取 X
-
-初始目录为 I。A 的[冷读](ruby_slicc.md)使目录经过 `S_m` 进入 S。B 随后读同一行，目录从 S 再次进入 `S_m`，依然读内存。结束时 Sharers 为 {A, B}，两者都能本地读。
 
 ## A 写 X，B 失效
 
@@ -40,7 +36,7 @@ sequenceDiagram
     Note over A: 两条路径均已完成，进入 M
 ```
 
-若日志出现 `SM_AD → SM_A → M`，说明数据先到。若先看到 `InvAck`，随后 `DataDirNoAcks` 直接触发 `SM_AD → M`，说明提前到达的确认已抵消计数。两条路径都只完成一次 Store。
+两种到达顺序的计数变化见 [L1 确认计数](06_cache_controller.md)。
 
 ## B 再读 X，A 降级
 
@@ -100,7 +96,7 @@ sequenceDiagram
     Note over A: 收到 PutAck 即可释放 X，重试 Y
 ```
 
-PutS 删除的是 A 的共享记录。若还有其他共享者，目录保持 S。若 A 是最后一个共享者，目录回到 I。若等待 PutAck 时又遇到转发，按 [L1 逐出规则](cache_controller.md) 检查 `SI_A` 和 `II_A`。
+PutS 删除的是 A 的共享记录。若还有其他共享者，目录保持 S。若 A 是最后一个共享者，目录回到 I。若等待 PutAck 时又遇到转发，按 [L1 逐出规则](06_cache_controller.md) 检查 `SI_A` 和 `II_A`。
 
 | 确认 | 发送方 → 接收方 | 确认的操作 |
 |---|---|---|

@@ -1,6 +1,6 @@
-# 第 2 章 · L1 控制器如何取得写权限
+# 06 · L1 控制器如何取得写权限
 
-[Part 3 架构](README.md) · [上一章 · Ruby 与 SLICC](ruby_slicc.md) · [MSI-cache.sm](../../../src/learning_gem5/part3/MSI-cache.sm)
+[目录](README.md) · [上一章 · MessageBuffer](05_message_buffer.md) · [MSI-cache.sm](../../../src/learning_gem5/part3/MSI-cache.sm)
 
 A、B 都持有 X 的共享副本。A 发起 Store，虽然本地已有数据，仍需等待 B 失效。跟踪 A 的控制器时，要同时看**缓存行状态、未完成事务和输入队列**。
 
@@ -79,6 +79,6 @@ stateDiagram-v2
 
 这些状态下，本地 Load、Store 和 Replacement 都执行 `stall`。协议保留当前输入，其他端口仍可处理解除等待所需的响应。资源不足也可能阻止转换，调试时要同时查看 TBE 和输出队列可用空间。
 
-## 练习 R3 · 区分两种失效
+## 源码问题 · 区分两种失效
 
-比较 [S 收到 Inv](../../../src/learning_gem5/part3/MSI-cache.sm#L782) 与 [M 收到 FwdGetM](../../../src/learning_gem5/part3/MSI-cache.sm#L820)。两者都进入 I，前者发送确认，后者发送最新数据。下一章从[目录控制器](directory_controller.md)看它为何选择不同的消息。
+比较 [S 收到 Inv](../../../src/learning_gem5/part3/MSI-cache.sm#L782) 与 [M 收到 FwdGetM](../../../src/learning_gem5/part3/MSI-cache.sm#L820)。两者都进入 I，前者发送确认，后者发送最新数据。下一章从[目录控制器](07_directory_controller.md)看它为何选择不同的消息。

@@ -1,6 +1,6 @@
-# 第 3 章 · 目录控制器如何选择数据来源
+# 07 · 目录控制器如何选择数据来源
 
-[Part 3 架构](README.md) · [上一章 · L1 控制器](cache_controller.md) · [MSI-dir.sm](../../../src/learning_gem5/part3/MSI-dir.sm)
+[目录](README.md) · [上一章 · L1 控制器](06_cache_controller.md) · [MSI-dir.sm](../../../src/learning_gem5/part3/MSI-dir.sm)
 
 处理 X 的请求时，目录先确定谁持有最新值，再决定联系内存还是其他 L1。目录可以先登记下一位持有者。请求者何时真正取得写权限，由它自己的 L1 根据数据和确认判断。
 
@@ -83,8 +83,8 @@ S 路径的动作顺序决定了确认计数。移除请求者可以避免它向
 | 17 | SS_m | MemAck | S | 完成写回，进入共享稳定态 |
 | 18 | MI_m、SS_m、S_m、M_m | GetS、GetM | 原状态（不变） | `stall`，避免等待内存阶段再处理竞争请求 |
 
-## 练习 R4 · 核对两端的完成点
+## 源码问题 · 核对两端的完成点
 
-对照第 6、5 条规则和 [L1 确认计数](cache_controller.md)。目录从 `M_m` 进入 M 时，若请求者仍缺一条确认，它会停在 `IM_A` 或 `SM_A`。只有最后一条确认到达后，L1 才能向 Sequencer 报告写完成。
+对照第 6、5 条规则和 [L1 确认计数](06_cache_controller.md)。目录从 `M_m` 进入 M 时，若请求者仍缺一条确认，它会停在 `IM_A` 或 `SM_A`。只有最后一条确认到达后，L1 才能向 Sequencer 报告写完成。
 
-下一章用 [ProtocolTrace 验证事务](config_and_run.md)。
+下一章用 [ProtocolTrace 验证事务](08_config_and_run.md)。

@@ -1,6 +1,6 @@
-# 第 1 章 · 从 Ruby 请求到 SLICC 状态转换
+# 03 · 从 Ruby 请求到 SLICC 状态转换
 
-[Part 3 架构](README.md) · [上一章 · MSI 基础](msi.md)
+[目录](README.md) · [上一章 · Ruby 架构](02_ruby_architecture.md)
 
 Ruby 负责模拟内存系统。SLICC 是描述一致性协议的领域专用语言及其编译工具。构建时，SLICC 把协议描述转换成 C++ 控制器。运行时，Python 配置创建控制器实例，连接队列、网络和内存。
 
@@ -58,8 +58,66 @@ sequenceDiagram
 
 若新请求因旧事务未完成而阻塞，独立的响应队列允许控制器继续接收旧事务所需的数据。L1 优先检查响应，再检查转发和本地请求。分析死锁还需检查缓冲容量、资源分配和具体转换规则。
 
-## 练习 R2 · 区分消息字段与事件
+## 源码问题 · 区分消息字段与事件
 
 在 `sendFwdGetM` 中，目录把原请求者保存在 `RequestMsg.Requestor`，把旧持有者写入 `Destination`。旧持有者收到的消息类型是 `GetM`，在转发端口触发 `FwdGetM` 事件。它向原请求者发送 `ResponseMsg`，以 `Sender` 标出自己。接收方据此识别 `DataOwner`。
 
-下一章看 [L1 怎样判断写请求完成](cache_controller.md)。队列的就绪时间和唤醒机制见 [MessageBuffer 源码](ruby_message_source.md)。
+## 从协议文件生成 C++
+
+在仓库根目录运行独立编译器即可检查生成代码。完整构建由 [SConscript](../../../src/mem/ruby/protocol/SConscript) 调用同一套编译器，并注册生成的 SimObject。
+
+```bash
+python3 util/slicc -C build/part3_slicc src/learning_gem5/part3/MSI.slicc
+rg -n 'L1Cache_Event_Load|doTransitionWorker' build/part3_slicc/MSI/L1Cache_Transitions.cc
+```
+
+```mermaid
+flowchart LR
+    P["MSI.slicc 和 .sm 文件"] --> A["解析器 · AST"]
+    A --> T["符号表与状态机"]
+    T --> W["Wakeup.cc · 端口扫描"]
+    T --> C["Transitions.cc · 转换分派"]
+    T --> F["Controller.cc · 动作"]
+    T --> M["消息类与 SimObject 定义"]
+```
+
+| SLICC 声明 | 在生成目录 MSI/ 中查什么 |
+|---|---|
+| `machine` | `MSI_L1Cache_Controller.py` 的参数和 `L1Cache_Controller.hh` 的成员 |
+| `state_declaration`、`enumeration` | `L1Cache_State.hh`、`L1Cache_Event.hh` 中的枚举 |
+| `structure` | `L1Cache_Entry.hh`、`L1Cache_TBE.hh` 和 `RequestMsg.hh` 的字段 |
+| `in_port`、`peek`、`trigger` | `L1Cache_Wakeup.cc` 的就绪检查、类型转换与 doTransition 调用 |
+| `transition`、`stall` | `L1Cache_Transitions.cc` 中按状态和事件选择的分支 |
+| `action`、`out_port`、`enqueue` | `L1Cache_Controller.cc` 中使用实际队列指针的动作方法 |
+
+### 对照冷读分支
+
+这是当前仓库生成的 `L1Cache_Transitions.cc` 片段，与前面的 `transition(I, Load, IS_D)` 对应。
+
+```cpp
+  case HASH_FUN(L1Cache_State_I, L1Cache_Event_Load):
+    next_state = L1Cache_State_IS_D; m_curTransitionNextState = next_state;
+    if (!(*m_requestToDir_ptr).areNSlotsAvailable(1, clockEdge()))
+        return TransitionResult_ResourceStall;
+    allocateCacheBlock(m_tbe_ptr, m_cache_entry_ptr, addr);
+    allocateTBE(m_tbe_ptr, m_cache_entry_ptr, addr);
+    sendGetS(m_tbe_ptr, m_cache_entry_ptr, addr);
+    popMandatoryQueue(m_tbe_ptr, m_cache_entry_ptr, addr);
+    return TransitionResult_Valid;
+```
+
+第一行把状态与事件映射到同一分支。接着先记下候选状态 IS_D，再检查发往目录的队列是否能容纳一条消息。检查通过后，四个动作才依次执行。`doTransition` 收到 Valid 后调用 `setState` 和 `setAccessPermission` 提交状态与权限。
+
+### 一次唤醒可以处理多少条消息
+
+[生成器](../../../src/mem/slicc/symbols/StateMachine.py#L1558)在 `wakeup` 里生成循环。L1 按响应、转发、本地请求的顺序扫描。目录依次检查内存响应、L1 响应和 L1 请求。检查到就绪消息后，`trigger` 发起转换。
+
+| 转换结果 | 当前输入 | 接下来发生什么 |
+|---|---|---|
+| Valid | 按动作决定是否弹出 | 成功计数加一，重新从首端口扫描 |
+| ResourceStall | 资源检查失败，保留输入 | 预约下一周期重试，继续检查其他端口 |
+| ProtocolStall | 该状态下执行 stall，保留输入 | 预约下一周期重试，其他端口可能先解除等待 |
+
+默认 `transitions_per_cycle` 为 32，达到上限后增加 `fullyBusyCycles`，下一周期继续。该上限限制一次唤醒中成功的转换数。一笔未命中通常跨越多次转换。[控制器参数](../../../src/mem/ruby/slicc_interface/Controller.py#L58)
+
+下一章回到请求起点，查看 [Sequencer 如何管理未完成请求](04_sequencer.md)。

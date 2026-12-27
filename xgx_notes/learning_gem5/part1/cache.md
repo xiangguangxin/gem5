@@ -532,7 +532,7 @@ rg -n 'dcache.*(Hits|Misses|Accesses|missRate)|simSeconds' m5out/learning/a2_l1d
 | Classic 缓存处理 | src/mem/cache/cache.cc、base.cc，按具体事务跟踪 |
 | MSHR 与队列 | src/mem/cache/mshr.hh、mshr.cc、mshr_queue.hh |
 | 自己实现教学缓存 | [Part 2 SimpleCache](../part2/simple_cache.md) |
-| 多核副本权限 | [MSI 基础](../part3/msi.md)、[Ruby/SLICC](../part3/ruby_slicc.md) |
+| 多核副本权限 | [MSI 基础](../part3/01_msi.md)、[Ruby/SLICC](../part3/03_slicc.md) |
 
 Cache 是 SimObject。本例通过 Python 继承内置 Cache 配置参数，而不是重写缓存内部 C++ 算法。需要新行为时，再考虑 C++ 或独立教学模型。
 

@@ -23,9 +23,9 @@ Part 2 文件名称保留兼容原链接；`stats_output.md` 主要讲事件和�
 
 ## 一致性研究分支
 
-[MSI 状态转换与执行流程](part3/gem5_MSI_guide.md)：稳定状态、瞬态状态和跨控制器消息流速查。
+[MSI 状态转换与执行流程](part3/A01_msi_reference.md)：稳定状态、瞬态状态和跨控制器消息流速查。
 
-[MSI](part3/msi.md) → [Ruby/SLICC](part3/ruby_slicc.md) → [Cache 控制器](part3/cache_controller.md) → [目录控制器](part3/directory_controller.md) → [配置运行](part3/config_and_run.md)。
+[MSI 基础](part3/01_msi.md) → [Ruby 架构](part3/02_ruby_architecture.md) → [SLICC](part3/03_slicc.md) → [Sequencer](part3/04_sequencer.md) → [MessageBuffer](part3/05_message_buffer.md) → [L1 控制器](part3/06_cache_controller.md) → [目录控制器](part3/07_directory_controller.md) → [构建运行](part3/08_config_and_run.md) → [ProtocolTrace](part3/09_protocol_trace.md)。
 
 完成 Part 3 后进入 [Part 5：Garnet 与片上网络](part5/README.md)，从[官方文档导读与源码地图](part5/garnet.md)衔接到 flit、路由、VC、credit 与网络性能实验。
 

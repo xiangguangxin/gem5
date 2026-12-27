@@ -1,6 +1,6 @@
-# 源码专题 · MessageBuffer 如何调度消息
+# 05 · 源码专题 · MessageBuffer 如何调度消息
 
-[系统架构](README.md) · [协议消息和虚拟网络](ruby_slicc.md) · [L1 控制器](cache_controller.md)
+[目录](README.md) · [上一章 · Sequencer](04_sequencer.md) · [协议消息和虚拟网络](03_slicc.md) · [L1 控制器](06_cache_controller.md)
 
 调试一条迟迟没有完成的请求时，先区分三个时刻。消息进入缓冲区后要等到就绪时间。消费者被唤醒后要检查端口和资源。控制器取走消息后，事务可能还要等待其他响应。
 
@@ -86,3 +86,5 @@ SLICC 的 `enqueue(request_out, RequestMsg, 1)` 表示一个控制器周期。�
 | [msi_caches.py](../../../configs/learning_gem5/part3/msi_caches.py) | 创建 MessageBuffer 并将协议队列接入 Ruby 网络 |
 | [EnqueueStatementAST.py](../../../src/mem/slicc/ast/EnqueueStatementAST.py) | SLICC enqueue 怎样转换为 C++ MessageBuffer 调用 |
 | [StateMachine.py](../../../src/mem/slicc/symbols/StateMachine.py) | 生成控制器、为输入队列设置 Consumer，以及生成处理逻辑 |
+
+下一章跟踪 [L1 如何取得写权限](06_cache_controller.md)。
