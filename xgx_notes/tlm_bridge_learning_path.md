@@ -2,7 +2,7 @@
 
 从一笔 64 字节读请求开始，沿着日志找到代码，再把流量发生器替换成自己的 SystemC 设备。最终目标是能独立解释并调试两条路径：CPU 写 NPU 寄存器，NPU 主动读写 gem5 内存。
 
-**第一次学习建议先做第 1～3 关。** 把 [配套实验](learning_gem5/experiments/tlm_bridge_loopback.py) 和 [桥接原理笔记](gem5_systemc_tlm_bridge.md) 分别打开。前者用来跑实验，后者按需查阅。所有命令从 gem5 仓库根目录执行。
+**第一次学习建议先做第 1～3 关。** 把 [配套实验](learning_gem5/experiments/tlm_bridge_loopback.py) 和 [桥接原理笔记](learning_gem5/part6/gem5_systemc_tlm_bridge.md) 分别打开。前者用来跑实验，后者按需查阅。所有命令从 gem5 仓库根目录执行。
 
 | 关卡 | 要回答的问题 | 学完留下什么 |
 |---|---|---|

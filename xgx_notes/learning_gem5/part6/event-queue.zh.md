@@ -62,9 +62,9 @@ head ──► A (100, 0) ──nextBin──► C (100, 50) ──nextBin──
 
 ## 源码入口
 
-- [schedule()：记录排期并选择入队路径](../src/sim/eventq.hh#L758)
-- [insertBefore()：链接事件组与组内成员](../src/sim/eventq.cc#L90)
-- [doSimLoop()：驱动事件处理的仿真循环](../src/sim/simulate.cc#L293)
-- [serviceOne()：更新队首、检查作废标志并执行事件](../src/sim/eventq.cc#L224)
-- [EventFunctionWrapper::process()：调用绑定的回调](../src/sim/eventq.hh#L1162)
-- [handleAsyncInsertions()：合并异步事件](../src/sim/eventq.cc#L458)
+- [schedule()：记录排期并选择入队路径](../../../src/sim/eventq.hh#L758)
+- [insertBefore()：链接事件组与组内成员](../../../src/sim/eventq.cc#L90)
+- [doSimLoop()：驱动事件处理的仿真循环](../../../src/sim/simulate.cc#L293)
+- [serviceOne()：更新队首、检查作废标志并执行事件](../../../src/sim/eventq.cc#L224)
+- [EventFunctionWrapper::process()：调用绑定的回调](../../../src/sim/eventq.hh#L1162)
+- [handleAsyncInsertions()：合并异步事件](../../../src/sim/eventq.cc#L458)

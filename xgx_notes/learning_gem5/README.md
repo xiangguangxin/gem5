@@ -29,6 +29,11 @@ Part 2 文件名称保留兼容原链接；`stats_output.md` 主要讲事件和�
 
 这些教学示例用于理解机制，不能直接作为高性能缓存或量产协议实现。源码行数、现有 build 能力及外部链接可能变化，阅读时以当前源码和构建配置为准。
 
+## Part 6：事件队列与 SystemC TLM 桥接
+
+1. [gem5 事件队列：从排期到执行](part6/event-queue.zh.md)
+2. [从一次读请求看 gem5 与 SystemC 的 TLM 桥接](part6/gem5_systemc_tlm_bridge.md)
+
 ## 如何记录学习成果
 
 每个练习保留：研究问题、代码/配置变更、运行命令、退出原因、原始输出、分析和限制。使用[实验记录模板](experiments/report_template.md)，输出写入独立目录，避免覆盖默认 `m5out`。脚本跑完并不等于验收通过，先检查正确性再讨论性能。
