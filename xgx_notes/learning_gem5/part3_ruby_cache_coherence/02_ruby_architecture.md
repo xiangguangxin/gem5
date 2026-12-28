@@ -82,7 +82,9 @@ flowchart TB
 
 先看 CPU 到 L1 的一段。CPU 通过端口提交 `Packet`，Sequencer 把需要交给控制器的请求放入本地队列 `mandatoryQueue`。返回方向的虚线绕过了这条队列，因为 L1 完成操作时会直接调用 Sequencer 的回调函数，由它向 CPU 返回结果。
 
-再看从 L1 指向本地存储的两条虚线。L1 控制器在本地查询 `CacheMemory` 中的缓存项，并用事务缓冲表项（TBE）记录协议事务的进度。目录控制器与 `DirectoryMemory` 的关系也类似。**控制器决定做什么，旁边的存储结构保存做决定所需的信息。**
+再看从 L1 指向本地存储的两条虚线。假设 CPU 要读缓存行 X，L1 控制器先查 `CacheMemory`：这里保存缓存行的数据和当前权限。若 X 已在本地且可读，控制器直接返回数据。若 X 不在本地，控制器发出 `GetS`，并用事务缓冲表项（TBE）记住“X 正在等待数据”，以便数据返回时接着处理。
+
+目录侧也有这种“查询记录，再执行协议动作”的关系，但记录的内容不同。目录控制器查询 `DirectoryMemory` 中 X 的目录项，得知共享者或独占持有者，再决定从主存取数还是向持有者转发请求。`DirectoryMemory` 保存目录记录，`CacheMemory` 保存 L1 的缓存项，TBE 保存尚未完成的事务进度；发送消息和改变状态的动作由相应控制器执行。
 
 最后看图中央的消息网络。L1、其他缓存层级、目录和可选的 DMA 控制器都可以通过网络交换消息。L1 读命中时不需要进入网络，远端 L1 提供数据时也可以直接发给请求方。只有需要访问主存时，目录才会使用图下方的内存侧队列和端口。
 
@@ -289,7 +291,19 @@ flowchart TD
     J -->|若发出新消息| A
 ```
 
-[MessageBuffer 入队逻辑](../../../src/mem/ruby/network/MessageBuffer.cc#L300) 根据消息就绪时间安排消费者唤醒。教学版 [L1 输入端口](../../../src/learning_gem5/part3/MSI-cache.sm#L302) 依次检查响应、转发和本地请求。一次唤醒能处理的转换数量还受控制器每周期转换上限约束。
+以本地 `mandatoryQueue` 为例，Sequencer 放入请求后，L1 控制器通过下面的调用链被唤醒。SLICC 生成的控制器初始化代码会调用 `mandatoryQueue.setConsumer(this)`，使队列的 `m_consumer` 指向该控制器。
+
+```text
+Sequencer 调用 mandatoryQueue.enqueue(RubyRequest)
+  → MessageBuffer 计算消息的就绪时间 arrival_time
+  → 调用 m_consumer->scheduleEventAbsolute(arrival_time)
+  → Consumer 将时间对齐到控制器的时钟边沿
+  → 为 m_wakeup_event 安排 gem5 EventQueue 事件
+  → 事件到期，执行 L1 控制器的 wakeup()
+  → mandatory_in 检查 isReady()，通过 peek() 查看 RubyRequest
+```
+
+[MessageBuffer::enqueue()](../../../src/mem/ruby/network/MessageBuffer.cc#L287) 把消息放入队列并安排唤醒。[Consumer::scheduleEventAbsolute()](../../../src/mem/ruby/common/Consumer.cc#L61) 对齐时钟并调度事件；事件回调随后进入 [L1 的 mandatory_in](../../../src/learning_gem5/part3/MSI-cache.sm#L409)。`peek()` 只查看队首，状态转换执行 `popMandatoryQueue` 时才会出队。控制器一次唤醒能处理的转换数量还受每周期转换上限约束。
 
 消息已经就绪，控制器也可能暂时无法处理它。处于 `SM_AD` 的 L1 必须先完成自己的写升级，才能处理收到的 `FwdGetM`。这时转发消息留在队首，响应端口仍能接收完成升级所需的数据和确认。更多细节见 [EventQueue 笔记](../part6/01_event_queue.md)。
 
