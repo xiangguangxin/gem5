@@ -24,7 +24,14 @@ MSI 取名自 Modified、Shared 和 Invalid 三种稳定状态。它按缓存行
 
 同一行允许多个读者，或一个独占写者。只有一个 S 副本时，持有者仍须申请写权限。目录知道共享者数量，本地 L1 仅凭 S 无法判断其他副本是否存在。
 
+可以用两个不变量检查一次权限交接是否正确。
+
+- **单写者或多读者（SWMR）**。同一时刻，若某个 L1 可以写这一行，其他 L1 就不能读写它。这解释了为什么写请求者必须等所有其他共享者确认失效。
+- **数据值不变量（Data-Value Invariant）**。每一轮读或写权限生效时，持有者看到的初值应当等于上一轮写权限结束时的最终值。若此前无人写过，就取初始值。这解释了为什么内存过期时必须从旧 Owner 取得最新数据。
+
 **L1 和目录各有一套状态机。** 下文用 A、B 表示两个核各自的 L1，用 D 表示目录。CPU 向本地 L1 发出 Load 或 Store。目录根据记录发送消息，每个 L1 控制器收到事件后自行改变状态。
+
+下表假设该行的相关事务均已完成。**目录进入稳定状态时，L1 可能还在等待消息。** 例如目录把 B 的 GetM 转发给 A 时就将 Owner 改为 B。转发尚未到达 A 时，A 仍为 M，B 仍在等数据。此时不能仅凭 Owner 字段判断谁已经可以写。
 
 | 目录稳定状态 | 目录记录 | 谁能提供最新数据 |
 |---|---|---|
@@ -169,6 +176,29 @@ B 接收包含 1 的整行，再执行 Store，把 X 改成 2。此时 A 为 I�
 | S | 目录走 `S → M_m → M`，从内存取数，向所有共享者发送 `Inv` | 与上面的升级同样计数。数据先到且仍缺确认时进入 `IM_A`，最后一个确认到达后进入 M |
 | M | 目录保持 M，向旧 Owner 转发请求并更新 Owner | 如上面的分支，旧 Owner 直接发来数据，触发 `DataOwner` |
 
+### 并发推演 · A 和 B 同时从 S 发起 GetM
+
+放宽本节开头的串行假设。A、B 都持有 S(0)，A 要写 1，B 要写 2。下面按源码推演一种可能的消息顺序，假设目录先处理 A 的 GetM，且 B 的失效确认先于目录数据到达 A。
+
+| 事件处理后 | A | B | 目录 |
+|---|---|---|---|
+| 两个 L1 都已发出 GetM | SM_AD | SM_AD | S |
+| 目录处理 A 的请求，向 B 发 Inv | SM_AD | SM_AD | M_m |
+| B 收到 Inv，向 A 返回 InvAck | SM_AD | IM_AD | M_m |
+| A 收到 InvAck，计数变为 −1 | SM_AD | IM_AD | M_m |
+| 目录收到 MemData，向 A 发 Data | SM_AD | IM_AD | M，Owner 为 A |
+| 目录处理 B 的请求，向 A 转发 GetM | SM_AD | IM_AD | M，Owner 为 B |
+| A 收到目录数据，完成写 1 | M(1) | IM_AD | M，Owner 为 B |
+| A 处理 FwdGetM，向 B 发出包含 1 的整行 | I | IM_AD | M，Owner 为 B |
+| B 收到 DataOwner，完成写 2 | I | M(2) | M，Owner 为 B |
+
+这里有两处等待，分别保证了请求顺序和数据交接。
+
+1. **目录等内存读响应。** 在 [M_m](../../../src/learning_gem5/part3/MSI-dir.sm#L563) 中，目录暂缓处理 B 的 GetM。B 虽然因 Inv 失去读权限，但原请求仍然有效。
+2. **A 等自己的写完成。** 若转发比目录数据先到，处于 [SM_AD 或 SM_A](../../../src/learning_gem5/part3/MSI-cache.sm#L789) 的 A 会暂缓处理 FwdGetM。等 A 写完 1，再把最新数据交给 B 并失效。B 只有收到这份数据才能写 2。
+
+若目录先处理 B 的请求，在对称的消息顺序下，B 先写 2，A 后写 1。两个核同时发起请求，最终值取决于该行的写入顺序。
+
 ### 一次只写 4 B，为什么要取得整行？
 
 假设 A 没有这条 64 B 的行，B 持有 M。B 刚把偏移 16～19 的 32 位整数改为 7，内存里对应位置仍是 0。现在 A 只想修改偏移 4～7。
@@ -194,13 +224,17 @@ sequenceDiagram
     alt X 为 S
         A->>D: PutS · SI_A
         D-->>A: PutAck
+        Note over A: 释放 X，重试 Y
     else X 为 M 且 A 仍为 Owner
         A->>D: PutM 携带数据 · MI_A
         D->>M: 写回 X · MI_m
-        D-->>A: PutAck
-        M-->>D: MemAck · 目录进入 I
+        par L1 等逐出确认
+            D-->>A: PutAck
+            Note over A: 释放 X，重试 Y
+        and 目录等写回确认
+            M-->>D: MemAck · 目录进入 I
+        end
     end
-    Note over A: 收到 PutAck 即可释放 X，重试 Y
 ```
 
 对照前面的被动失效，B 收到 `Inv` 时可以立即释放 S 副本并发回确认。主动逐出时，L1 要等目录的 `PutAck` 才能复用缓存项。逐出 M 行还要随 `PutM` 交出最新数据，目录负责等内存的 `MemAck`。
@@ -252,9 +286,63 @@ stateDiagram-v2
 
 图中展示常规路径。遇到并发请求时，等待中的 L1 也可能收到新的消息。
 
-- `SM_AD + Inv → IM_AD`。升级期间收到失效请求，L1 放弃共享副本并确认，继续等待原来的写请求完成。
+- `SM_AD + Inv → IM_AD`。升级期间收到失效请求，L1 放弃读权限并发送 InvAck。[这条转换](../../../src/learning_gem5/part3/MSI-cache.sm#L793) 保留缓存项和事务记录（TBE），继续等待原请求完成，无需重发 GetM。
 - `MI_A + FwdGetS → SI_A`。逐出期间仍要向读者和目录提供数据，随后继续等待 `PutAck`。
 - `MI_A + FwdGetM → II_A` 或 `SI_A + Inv → II_A`。本地权限已失效，原先的逐出确认仍要收完。
+
+### 等待期间还能处理哪些本地请求？
+
+下表列出事件到达 [L1 状态机](../../../src/learning_gem5/part3/MSI-cache.sm#L727) 后的处理方式。Sequencer 也可能在请求到达前限制同一行的并发访问。
+
+| L1 瞬态 | Load | Store | Replacement |
+|---|---|---|---|
+| `IS_D` | 等待 | 等待 | 等待 |
+| `IM_AD`、`IM_A` | 等待 | 等待 | 等待 |
+| `SM_AD`、`SM_A` | 命中 | 等待 | 等待 |
+| `MI_A`、`SI_A`、`II_A` | 等待 | 等待 | 等待 |
+
+`SM_AD` 和 `IM_AD` 都在等写权限，但只有前者仍保留共享读权限。收到 `Inv` 从前者转入后者时，即使缓存项还在，后续 Load 也不能再命中。表中的“等待”对应 `stall`，控制器暂不取走这条消息，之后再尝试处理。
+
+### 目录如何转换？
+
+下图汇总 [目录状态机](../../../src/learning_gem5/part3/MSI-dir.sm#L463) 的主要路径，省略等待时的自环和并发逐出的部分分支。箭头标注目录收到的事件。
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> I
+    I --> S_m: GetS
+    S --> S_m: GetS
+    S_m --> S: MemData
+    I --> M_m: GetM
+    S --> M_m: GetM
+    M_m --> M: MemData
+    M --> M: GetM
+    M --> S_D: GetS
+    S_D --> SS_m: Data
+    SS_m --> S: MemAck
+    S --> S: PutSNotLast
+    S --> I: PutSLast
+    M --> MI_m: PutMOwner
+    MI_m --> I: MemAck
+```
+
+从 M 出发看两条转发路径。收到 GetS 后，目录要等旧 Owner 返回数据，再等内存写确认。收到 GetM 后，目录更新 Owner 并保持 M，数据由两个 L1 直接交接。
+
+### 网络消息如何变成 L1 事件？
+
+L1 的 [输入端口](../../../src/learning_gem5/part3/MSI-cache.sm#L317) 用 `peek` 查看消息，再用 `trigger` 触发事件。查 ProtocolTrace 时，可以按下表把事件对应回网络消息。表中的计数指处理当前消息前，事务记录（TBE）中的 `AcksOutstanding`。
+
+| 收到的消息 | 判断条件 | L1 事件 |
+|---|---|---|
+| `GetS`、`GetM` | 从转发端口到达 | 分别为 `FwdGetS`、`FwdGetM` |
+| `Data` | 来自另一个 L1 | `DataOwner` |
+| `Data` | 来自目录，消息的 `Acks` 加上计数等于 0 | `DataDirNoAcks` |
+| `Data` | 来自目录，消息的 `Acks` 加上计数大于 0 | `DataDirAcks` |
+| `InvAck` | 计数等于 1 | `LastInvAck` |
+| `InvAck` | 计数不等于 1，包括数据尚未到达时的零或负数 | `InvAck` |
+
+因此第 3 节中即使 B 是唯一需要失效的共享者，它提前到达的确认也会在日志中显示为 `InvAck`。等目录数据到达，A 才知道确认已经收齐。
 
 ### 看到等待状态，下一步查谁？
 
