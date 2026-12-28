@@ -1,6 +1,6 @@
 # learning_gem5 学习导航
 
-这里保存面向当前仓库的源码阅读笔记与工程练习。整体目标、时间和验收见[学习路线](../gem5-learning-roadmap.md)。Part 1～3 以教学源码解析为主；实验与 Part 4 包含待实现任务书；Part 5 专门记录 Garnet 与片上网络学习。
+这里保存面向当前仓库的源码阅读笔记与工程练习。整体目标、时间和验收见[学习路线](../gem5-learning-roadmap.md)。Part 1～3 以教学源码解析为主；实验与 Part 4 包含待实现任务书；Part 5 介绍 Garnet 与片上网络，Part 6 讲解事件驱动仿真与 SystemC 联合建模。
 
 ## 推荐阅读顺序
 
@@ -29,10 +29,13 @@ Part 2 文件名称保留兼容原链接；`stats_output.md` 主要讲事件和�
 
 这些教学示例用于理解机制，不能直接作为高性能缓存或量产协议实现。源码行数、现有 build 能力及外部链接可能变化，阅读时以当前源码和构建配置为准。
 
-## Part 6：事件队列与 SystemC TLM 桥接
+## Part 6 · 事件驱动仿真与 SystemC 联合建模
 
-1. [gem5 事件队列：从排期到执行](part6/event-queue.zh.md)
-2. [从一次读请求看 gem5 与 SystemC 的 TLM 桥接](part6/gem5_systemc_tlm_bridge.md)
+从 [Part 6 阅读路线](part6/README.md) 了解 gem5 与 SystemC 如何协调仿真时间、交换访存事务。
+
+1. [gem5 事件队列与离散事件仿真](part6/01_event_queue.md)
+2. [SystemC 进程调度与仿真时间](part6/02_systemc_scheduler.md)
+3. [gem5 与 SystemC 的 TLM 桥接](part6/03_tlm_bridge.md)
 
 ## 如何记录学习成果
 

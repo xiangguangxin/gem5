@@ -268,7 +268,7 @@ flowchart TD
 
 [MessageBuffer 入队逻辑](../../../src/mem/ruby/network/MessageBuffer.cc#L300) 根据消息就绪时间安排消费者唤醒。教学版 [L1 输入端口](../../../src/learning_gem5/part3/MSI-cache.sm#L302) 依次检查响应、转发和本地请求。一次唤醒能处理的转换数量还受控制器每周期转换上限约束。
 
-消息已经就绪，控制器也可能暂时无法处理它。处于 `SM_AD` 的 L1 必须先完成自己的写升级，才能处理收到的 `FwdGetM`。这时转发消息留在队首，响应端口仍能接收完成升级所需的数据和确认。更多细节见 [EventQueue 笔记](../part6/event-queue.zh.md)。
+消息已经就绪，控制器也可能暂时无法处理它。处于 `SM_AD` 的 L1 必须先完成自己的写升级，才能处理收到的 `FwdGetM`。这时转发消息留在队首，响应端口仍能接收完成升级所需的数据和确认。更多细节见 [EventQueue 笔记](../part6/01_event_queue.md)。
 
 <a id="source-index"></a>
 
