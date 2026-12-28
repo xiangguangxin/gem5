@@ -135,6 +135,21 @@ flowchart TB
 
 从数据结构看，C++ 的 [Sequencer 类](../../../src/mem/ruby/system/Sequencer.hh#L85) 继承 `RubyPort`，内部用 `std::unordered_map<Addr, std::list<SequencerRequest>> m_RequestTable` 跟踪普通访存请求。键是缓存行地址，值是等待该行的一组请求。每个 [SequencerRequest](../../../src/mem/ruby/system/Sequencer.hh#L63) 保存原始 `Packet`、请求类型和发起周期；`m_outstanding_count` 记录尚未完成的请求总数。
 
+以双核教学版 MSI 为例，每个 CPU 对应一个 Sequencer 和一个 L1 控制器。下面只展开其中一组。`mandatoryQueue` 是[配置中创建](../../../configs/learning_gem5/part3/msi_caches.py#L163)的 `MessageBuffer`，Sequencer 持有指向它的指针，L1 控制器从中取消息。
+
+```text
+RubySystem
+└── CPU 0 对应的对象
+    ├── Sequencer 0
+    │   └── m_RequestTable[0x1040]
+    │       └── SequencerRequest：保留原始 CPU Packet
+    └── L1 控制器 A
+        └── mandatoryQueue（MessageBuffer）
+            └── m_prio_heap：保存待处理的 RubyRequest
+```
+
+这棵树按一个 CPU 的相关对象分组，队列同时由 Sequencer 引用。`m_RequestTable` 是 [Sequencer 的成员](../../../src/mem/ruby/system/Sequencer.hh#L244)，`m_prio_heap` 是 [MessageBuffer 的成员](../../../src/mem/ruby/network/MessageBuffer.hh#L208)。一笔 CPU 请求会在前者留下待完成的记录，Sequencer 另构造 `RubyRequest` 放入后者；两个位置保存的对象类型和移除时机不同。
+
 沿一次读请求看，Sequencer 接收 CPU 的 Packet，记下原始地址和长度，再构造 `RubyRequest` 放入 `mandatoryQueue`。这个队列是连接 Sequencer 和本地 L1 控制器的 `MessageBuffer`。L1 控制器判断缓存行是否已有数据和读权限，必要时向目录发消息。它取走队首请求后，Sequencer 仍保留原始 Packet，等待控制器完成访问并回调。
 
 例如 CPU 读取 `0x1048` 开始的 4 B，L1 未命中时会取回 `0x1040` 开始的 64 B 缓存行。控制器取得整行并回调后，Sequencer 根据原始 Packet 选出行内偏移 8～11 的 4 B，通过 RubyPort 返回 CPU。**Sequencer 跟踪 CPU 请求并交付结果，L1 控制器处理缓存行的数据和权限。**
