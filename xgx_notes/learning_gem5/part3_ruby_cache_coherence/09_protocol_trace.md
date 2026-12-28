@@ -1,6 +1,6 @@
 # 09 · 用 ProtocolTrace 验证四种 MSI 事务
 
-[目录](README.md) · [上一章 · 构建与运行](08_config_and_run.md) · [时序图](A01_msi_reference.md)
+[目录](README.md) · [上一章 · 构建与运行](08_config_and_run.md) · [时序图](01_msi.md#transactions)
 
 随机测试能发现数据错误，但很难指定下一条请求。这里用两个 PyTrafficGen 直接连接两个 Sequencer。A 对应 L1 0，B 对应 L1 1。每组实验重启仿真，让地址 `0x1200` 从两个 L1 均为 I 的状态开始。
 

@@ -1,16 +1,18 @@
-# 01 · 基础 · 缓存行与 MSI 读写权限
+# 01 · MSI 缓存一致性与状态转换
 
 [Part 3 架构与阅读路线](README.md)
 
 假设 X 初值为 0。核 A 和核 B 都缓存了 X，随后 A 把 X 写成 1。如果 B 还能直接读取自己的旧副本，它就会读到 0。目录式 MSI 用**按行管理的读写权限**解决这个问题。
 
-## 为什么按行跟踪权限
+本文以 gem5 Ruby 的教学版目录式 MSI 为例。先看 [权限与状态](#permissions)，再跟踪 [两核读写](#transactions) 和 [缓存替换](#replacement)。对照源码或日志时可直接查 [转换表与瞬态](#lookup)。
 
-同一缓存行的所有字节共用一份一致性状态。假设行大小为 64 B，地址 `0x12C4` 与 `0x12D0` 都属于块 `0x12C0`。调试时要用块地址串起两个核心的访问。
+<a id="permissions"></a>
+
+## 1. 一条缓存行有哪些权限？
+
+MSI 取名自 Modified、Shared 和 Invalid 三种稳定状态。它按缓存行管理权限，同一缓存行的所有字节共用一份一致性状态。假设行大小为 64 B，地址 `0x12C4` 与 `0x12D0` 都属于块 `0x12C0`。调试时要用块地址串起两个核心的访问。
 
 若两个核心反复写入该行内不同变量，独占权限仍会来回转移。这种现象称为**伪共享**（false sharing）。组、路与地址映射见 [Part 1 · Cache](../part1/cache.md)。
-
-## 同一行可以有几个写者
 
 下表描述事务结束后**单个 L1** 的稳定状态。一次访问还可能经过若干等待消息的瞬态。
 
@@ -22,13 +24,152 @@
 
 同一行允许多个读者，或一个独占写者。只有一个 S 副本时，持有者仍须申请写权限。目录知道共享者数量，本地 L1 仅凭 S 无法判断其他副本是否存在。
 
-## 数据何时写回内存
+**L1 和目录各有一套状态机。** 下文用 A、B 表示两个核各自的 L1，用 D 表示目录。CPU 向本地 L1 发出 Load 或 Store。目录根据记录发送消息，每个 L1 控制器收到事件后自行改变状态。
+
+| 目录稳定状态 | 目录记录 | 谁能提供最新数据 |
+|---|---|---|
+| I | 没有有效的 L1 副本 | 内存 |
+| S | 共享者集合 `Sharers` | 内存，所有共享副本与它一致 |
+| M | 唯一持有者 `Owner` | Owner，内存可能过期 |
+
+例如 A 为 I 只说明 A 不能直接读写 X。此时目录可能为 M，最新的 X 在 B 手中。判断数据来源时要看目录状态。
+
+### 写回与写分配
 
 写直达（write-through）把每次写操作传到下一级。写回（write-back）允许缓存暂存修改，等逐出或协议要求时再向下一级传送数据。脏（dirty）表示下一级副本可能过期，丢弃本地数据前必须保留最新值。
 
 本例采用写回和写分配（write-allocate）。写未命中时，L1 先分配缓存行，再请求独占权限。M 持有者负责提供最新值。若另一核要读，持有者把数据分别送给读者和目录，由目录写回内存。若另一核要写，持有者可直接交接数据和写权限，内存仍可能过期。
 
-## 一次只写 4 B，为什么要取得整行？
+## 2. 怎样读状态转换图？
+
+沿着**同一个 L1** 的状态读图。本核读写会主动申请权限，其他核的请求则可能让本地副本降级或失效。图中每条箭头概括一次事务的结果，中间可能要等多条消息。
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> I
+    I --> S: 本核 Read Miss / GetS + Data
+    I --> M: 本核 Write Miss / GetM + Data + 必要 Ack
+    S --> M: 本核 Store / GetM + Data + 必要 Ack
+    M --> S: 其他核 Read / FwdGetS
+    M --> I: 其他核 Write / FwdGetM
+    S --> I: 其他核 Write / Inv
+    S --> I: 本核 Replacement / PutS + PutAck
+    M --> I: 本核 Replacement / PutM + PutAck
+    S --> S: 本核 Read Hit
+    M --> M: 本核 Read/Write Hit
+```
+
+读图时先问本地权限是否够用。S 上读命中，M 上读写都命中，这三种情况无需联系目录。其余情况再看是谁触发了转换。
+
+- `GetS` 请求可读副本，`GetM` 请求独占读写权限。目录把请求转给旧 Owner 时，旧 Owner 看到的事件是 `FwdGetS` 或 `FwdGetM`。
+- `Inv` 要求共享者放弃副本。共享者用 `InvAck` 向写请求者确认。
+- `PutS` 和 `PutM` 用于本地逐出，目录用 `PutAck` 确认。
+
+<a id="transactions"></a>
+
+## 3. 跟踪 X 从 0 变成 1 的过程
+
+假设每一步都等上一笔事务结束后再开始。括号内是该副本的值，I 表示没有可用数据。
+
+| 操作完成后 | A | B | 目录 | 内存 X |
+|---|---|---|---|---|
+| 初始 | I | I | I | 0 |
+| A 读 X | S(0) | I | S，只有 A | 0 |
+| B 读 X | S(0) | S(0) | S，A 和 B | 0 |
+| A 写 X = 1 | M(1) | I | M，Owner 为 A | 仍为 0 |
+| B 再读 X | S(1) | S(1) | S，A 和 B | 1 |
+
+### 第一步 · 两次读未命中，分别发生 I → S
+
+1. A 执行 Load，发现 X 为 I。它发出 `GetS`，进入 `IS_D`，表示目标是 S，正在等数据。
+2. 目录从 I 进入 `S_m`，向内存读 X。收到 `MemData` 后，目录向 A 返回 `Data` 并进入 S。A 收到数据后从 `IS_D` 进入 S，读到 0。
+3. B 也读 X。此时目录为 S，内存仍是最新的。目录走 `S → S_m → S`，把 B 加入共享者。B 同样走 `I → IS_D → S`。A 保持 S，无需参与。
+
+### 第二步 · A 写入 1，A 从 S → M，B 从 S → I
+
+A 已有 X 的值，但只有读权限。A 发出 `GetM` 后进入 `SM_AD`。目录从 S 进入 `M_m`，向内存取数，同时要求除 A 外的共享者失效。这里只有 B 需要确认。
+
+```mermaid
+sequenceDiagram
+    participant A as A · S
+    participant D as 目录 · S
+    participant B as B · S
+    participant M as 内存
+    A->>D: GetM · A 进入 SM_AD
+    D->>M: 读 X
+    D->>B: Inv · Requestor 为 A
+    par 失效路径
+        B-->>A: InvAck · B 进入 I
+    and 数据路径
+        M-->>D: MemData
+        D-->>A: Data · Acks = 1
+    end
+    Note over A: 两条路径均已完成，进入 M
+```
+
+B 收到 `Inv` 后释放副本，直接向 A 发送 `InvAck`。目录收到内存数据后进入 M，给 A 的 `Data` 中带有应收确认数 `Acks = 1`。**A 要同时拿到数据并收齐确认，才能写入 1。** 这样 B 就无法再用原来的 S 副本读到 0。
+
+| A 先收到什么 | 第一次响应后的状态 | 第二次响应如何完成升级 |
+|---|---|---|
+| `Data` | 还缺 1 个确认，进入 `SM_A` | B 的确认触发 `LastInvAck`，进入 M |
+| `InvAck` | 保持 `SM_AD`，确认计数从 0 减到 −1 | 收到数据时计算 1 + (−1) = 0，触发 `DataDirNoAcks`，直接进入 M |
+
+因此 `DataDirNoAcks` 表示处理数据时已无确认待收。即使消息里写着 `Acks = 1`，也可能触发这个事件。若最初只有 A 持有 S，A 仍要发送 `GetM`，此时目录返回的确认数就是 0。详见 [L1 确认计数](06_cache_controller.md)。
+
+### 第三步 · B 再读，B 从 I → S，A 从 M → S
+
+B 的旧副本已经失效，只能再发 `GetS`。这次内存中的 0 已经过期，目录必须找 A 取数。
+
+```mermaid
+sequenceDiagram
+    participant B as B · I
+    participant D as 目录 · M
+    participant A as A · M
+    participant M as 内存
+    B->>D: GetS
+    D->>A: 转发 GetS · 目录进入 S_D
+    A-->>B: Data · B 从 IS_D 进入 S
+    A-->>D: Data · A 降级为 S
+    D->>M: 写回 X · 目录进入 SS_m
+    M-->>D: MemAck · 目录进入 S
+```
+
+B 的读完成依赖 A 发给它的数据。目录恢复共享稳定态还要等内存确认。日志中两端进入 S 的时间可以不同。
+
+A 交出写权限后仍可保留读权限。发给 B 的那份数据让 B 读到 1，发给目录的那份让内存也更新为 1。可以在 [FwdGetS 的两个发送动作](../../../src/learning_gem5/part3/MSI-cache.sm#L814) 中核对这两个接收端。
+
+### 分支 · 如果第三步改成 B 写入 2，B 从 I → M，A 从 M → I
+
+回到 A 刚写完 1 的时刻。B 要独占这条行，A 必须连读权限也一起放弃。
+
+```mermaid
+sequenceDiagram
+    participant B as B · I
+    participant D as 目录 · M
+    participant A as A · M
+    B->>D: GetM · B 进入 IM_AD
+    D->>A: 转发 GetM
+    Note over D: Owner 从 A 改为 B，保持 M
+    A-->>B: Data · A 进入 I
+    Note over B: DataOwner 触发 IM_AD → M
+```
+
+对比上图，B 获得独占权限后，内存允许继续保留旧值。此路径省去了向目录发送数据和写回内存的步骤。
+
+B 接收包含 1 的整行，再执行 Store，把 X 改成 2。此时 A 为 I，B 为 M，内存仍为 0。目录更新 Owner 的时刻可能早于 B 收到数据的时刻。
+
+### I → M 还有哪些路径？
+
+写未命中的请求者先发 `GetM`，进入 `IM_AD`。接下来取决于目录收到请求时的状态。
+
+| 目录初态 | 目录与其他 L1 的动作 | 请求者如何进入 M |
+|---|---|---|
+| I | 目录走 `I → M_m → M`，从内存取数 | 收到目录数据即可，无需失效任何副本 |
+| S | 目录走 `S → M_m → M`，从内存取数，向所有共享者发送 `Inv` | 与上面的升级同样计数。数据先到且仍缺确认时进入 `IM_A`，最后一个确认到达后进入 M |
+| M | 目录保持 M，向旧 Owner 转发请求并更新 Owner | 如上面的分支，旧 Owner 直接发来数据，触发 `DataOwner` |
+
+### 一次只写 4 B，为什么要取得整行？
 
 假设 A 没有这条 64 B 的行，B 持有 M。B 刚把偏移 16～19 的 32 位整数改为 7，内存里对应位置仍是 0。现在 A 只想修改偏移 4～7。
 
@@ -38,11 +179,103 @@
 
 这个例子也说明伪共享的成本。如果两个变量分属两条行，两个核可以各自长期持有一条 M 行。放在同一行时，即使写入范围完全不重叠，交替写也会触发所有权转移。这里讨论的是同一行的权限，跨地址访问的先后约束还要看内存一致性模型。
 
-## 源码问题 · 预测下一次读的数据来源
+<a id="replacement"></a>
 
-从 A、B 都持有 S 开始，A 写入 1 后，B 再读 X。先写出两次操作结束时的状态，再检查数据来源。
+## 4. 主动逐出也会回到 I
 
-- A 写完成时，A 为 M，B 为 I。B 已确认旧副本失效。
-- B 再读时，目录把请求转给 A。B 从 A 得到 1。写回完成后，两者均为 S。
+假设新请求访问 Y，Y 的目标组已满，替换策略选中 X。追踪日志时要同时关注 X 和 Y 两个地址。
 
-在 [MSI-cache.sm](../../../src/learning_gem5/part3/MSI-cache.sm#L814) 中找出 A 响应 FwdGetS 的两个发送动作。下一章对照 [Ruby 架构](02_ruby_architecture.md)定位两份数据的接收端。
+```mermaid
+sequenceDiagram
+    participant A as L1 A
+    participant D as 目录
+    participant M as 内存
+    Note over A: Y 等待空位，先逐出 X
+    alt X 为 S
+        A->>D: PutS · SI_A
+        D-->>A: PutAck
+    else X 为 M 且 A 仍为 Owner
+        A->>D: PutM 携带数据 · MI_A
+        D->>M: 写回 X · MI_m
+        D-->>A: PutAck
+        M-->>D: MemAck · 目录进入 I
+    end
+    Note over A: 收到 PutAck 即可释放 X，重试 Y
+```
+
+对照前面的被动失效，B 收到 `Inv` 时可以立即释放 S 副本并发回确认。主动逐出时，L1 要等目录的 `PutAck` 才能复用缓存项。逐出 M 行还要随 `PutM` 交出最新数据，目录负责等内存的 `MemAck`。
+
+PutS 删除的是 A 的共享记录。若还有其他共享者，目录保持 S。若 A 是最后一个共享者，目录回到 I。若等待 PutAck 时又遇到转发，按 [L1 逐出规则](06_cache_controller.md) 检查 `SI_A` 和 `II_A`。
+
+| 确认 | 发送方 → 接收方 | 确认的操作 |
+|---|---|---|
+| InvAck | 被失效的 L1 → 写请求者 | 该副本已失效 |
+| PutAck | 目录 → 逐出方 | 目录已处理释放请求 |
+| MemAck | 内存侧 → 目录 | 内存写操作已确认 |
+
+<a id="lookup"></a>
+
+## 5. 转换表与瞬态速查
+
+| 转换 | 本地触发条件 | 消息与瞬态 | 完成标志 |
+|---|---|---|---|
+| I → S | Load | 发 GetS，进入 IS_D | 收到目录或旧 Owner 的数据 |
+| I → M | Store | 发 GetM，进入 IM_AD，可能经过 IM_A | 数据到齐且无待收确认 |
+| S → M | Store | 发 GetM，进入 SM_AD，可能经过 SM_A | 数据到齐且无待收确认 |
+| M → S | FwdGetS | 向请求者和目录各发一份 Data | 保留共享副本 |
+| M → I | FwdGetM | 向请求者发送 Data | 释放缓存项 |
+| S → I | Inv | 向请求者发送 InvAck | 释放缓存项 |
+| S / M → I | Replacement | 发 PutS / PutM，分别进入 SI_A / MI_A | 收到 PutAck |
+
+### 如何读瞬态名称？
+
+以 L1 的 `IM_AD` 为例，前两个字母表示从 I 向 M 转换，后缀 D 表示等数据，A 表示需要跟踪确认。数据已到但确认还没收齐时就进入 `IM_A`。逐出时 `MI_A` 等的是 `PutAck`。目录另有命名规则，例如 `M_m` 等内存读响应，`MI_m` 等内存写确认。
+
+```mermaid
+stateDiagram-v2
+    direction TB
+    I --> IS_D: Load / GetS
+    IS_D --> S: Data
+    I --> IM_AD: Store / GetM
+    IM_AD --> IM_A: DataDirAcks（仍待 Ack）
+    IM_AD --> M: DataDirNoAcks 或 DataOwner
+    IM_A --> M: LastInvAck
+    S --> SM_AD: Store / GetM
+    SM_AD --> SM_A: DataDirAcks（仍待 Ack）
+    SM_AD --> M: DataDirNoAcks 或 DataOwner
+    SM_A --> M: LastInvAck
+    S --> SI_A: Replacement / PutS
+    SI_A --> I: PutAck
+    M --> MI_A: Replacement / PutM
+    MI_A --> I: PutAck
+```
+
+图中展示常规路径。遇到并发请求时，等待中的 L1 也可能收到新的消息。
+
+- `SM_AD + Inv → IM_AD`。升级期间收到失效请求，L1 放弃共享副本并确认，继续等待原来的写请求完成。
+- `MI_A + FwdGetS → SI_A`。逐出期间仍要向读者和目录提供数据，随后继续等待 `PutAck`。
+- `MI_A + FwdGetM → II_A` 或 `SI_A + Inv → II_A`。本地权限已失效，原先的逐出确认仍要收完。
+
+### 看到等待状态，下一步查谁？
+
+先按块地址过滤日志，再区分控制器类型和编号。若只截取了一段日志，先排除仿真已经结束或调试输出提前停止。
+
+| 日志最后停在 | 尚缺的条件 | 建议继续查 |
+|---|---|---|
+| L1 的 IS_D | 可读数据 | 目录收到 GetS 时是从内存取数还是转发给 Owner |
+| L1 的 IM_AD、SM_AD | 写所需的数据，可能还有确认 | 目录的 MemData 或旧 Owner 的 FwdGetM，保留早到的 InvAck 记录 |
+| L1 的 IM_A、SM_A | 剩余 InvAck | 哪些共享者处理过 Inv，确认是否到达写请求者 |
+| 目录的 S_D | 旧 Owner 发给目录的 Data | 旧 Owner 是否执行 sendCacheDataToDir |
+| 目录的 SS_m、MI_m | 内存写确认 | 写回是否发出，MemAck 是否返回 |
+| L1 的 MI_A、SI_A、II_A | 目录的 PutAck | 逐出消息是否到达目录，返回的转发队列是否阻塞 |
+
+## 6. 对照源码与实验
+
+在 [L1 状态机](../../../src/learning_gem5/part3/MSI-cache.sm) 和 [目录状态机](../../../src/learning_gem5/part3/MSI-dir.sm) 中搜索 `transition(`，按当前状态、事件、下一状态读每条规则。再用 [ProtocolTrace 实验](09_protocol_trace.md) 检查升级时数据和确认的到达顺序。
+
+- [gem5 — MSI Cache Transition Code](https://www.gem5.org/documentation/learning_gem5/part3/cache-transitions/)
+- [gem5 — MSI Directory Implementation](https://www.gem5.org/documentation/learning_gem5/part3/directory/)
+- [gem5 — MSI Actions (Get/Put)](https://www.gem5.org/documentation/learning_gem5/part3/cache-actions/)
+- [gem5 — MSI State Declarations](https://www.gem5.org/documentation/learning_gem5/part3/cache-declarations/)
+
+[返回 Part 3 阅读路线](README.md) · [下一章 · Ruby 架构](02_ruby_architecture.md)

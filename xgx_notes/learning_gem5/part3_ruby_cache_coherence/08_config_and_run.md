@@ -1,6 +1,6 @@
 # 08 · 构建 MSI 并运行测试
 
-[系统架构](02_ruby_architecture.md) · [上一章 · 目录控制器](07_directory_controller.md) · [事务时序速查](A01_msi_reference.md)
+[系统架构](02_ruby_architecture.md) · [上一章 · 目录控制器](07_directory_controller.md) · [事务时序速查](01_msi.md#transactions)
 
 从仓库根目录执行命令。先用 RubyTester 检查数据，再按地址核对状态转换，最后用双核程序观察共享访问。每次运行使用独立的输出目录。
 
