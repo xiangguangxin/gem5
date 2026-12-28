@@ -2,7 +2,9 @@
 
 [Part 3 目录](README.md) · [上一章 · MSI 基础](01_msi.md) · [下一章 · SLICC](03_slicc.md)
 
-上一章跟踪了 MSI 的权限变化。本章沿着一笔 **CPU 从 `0x1048` 读 4 B** 的请求，看看谁保存原始请求、谁追踪整行权限，以及数据返回后谁唤醒 CPU。熟悉组件后可直接看[完整时序](#read-path)或[源码速查](#source-index)。
+上一章里，两个 L1 和目录通过 `GetS`、`GetM`、`Data` 等消息协调对同一条缓存行的访问。在 gem5 中，谁负责发出这些消息？缓存行的状态和数据又放在哪里？
+
+本章先看 Ruby 在 gem5 系统中的位置，再对照 [Ruby 架构图](#ruby-map)讲解各组件的分工和连接方式。最后用[一次读未命中](#read-path)把这些组件串起来。
 
 ## 1. gem5 系统架构总览
 
@@ -25,17 +27,9 @@ flowchart TB
     end
 ```
 
-图中的双向箭头表示组件之间可以交换请求和响应，省略了中间端口和适配器。gem5 允许配置不同的系统拓扑。图中 Classic 和 Ruby 并列展示两种常见的缓存层次实现，读图时沿所选实现向下看。本章后续展开 **Ruby**。
+从 CPU 沿着“取指与数据访问”向下看，首先遇到缓存与一致性子系统。缓存可以在本地满足一部分访问，也可以向其他缓存或主存请求数据。图中的 Classic 和 Ruby 是这一层的两种常见实现。选择 Ruby 时，CPU 仍通过 gem5 的端口提交请求，主存仍负责处理内存读写，二者之间的缓存和一致性工作由 Ruby 承担。
 
-| 组件 | 主要职责 | 与其他组件的关系 |
-|---|---|---|
-| [System](../../../src/sim/system.hh) | 描述被模拟系统的全局属性，包括物理地址范围、缓存行大小和内存访问模式 | 为处理器、内存及设备提供共同的系统上下文 |
-| CPU | 执行指令，发出取指、读写和地址翻译相关的访存请求 | 通过端口连接缓存层次，接收数据或操作完成响应 |
-| I/O 设备与 DMA | 设备提供外设功能。支持直接内存访问（DMA）的设备可以自行发起访存 | CPU 可通过设备寄存器控制设备。DMA 的连接位置和一致性要求由平台配置决定 |
-| I/O 互连与桥接 | 按地址范围转发设备访问，衔接不同的端口和总线 | 连接处理器侧与设备侧。具体平台可以与内存互连共用部分通路 |
-| [Classic](../../../src/mem/cache/) | 用缓存对象和互连建立缓存层次，常用一致性交叉开关传递探测请求 | 缓存处理命中、未命中、替换及一致性探测 |
-| [Ruby](../../../src/mem/ruby/) | 用协议状态机描述缓存权限和数据如何在多个参与者之间转移 | 控制器通过消息网络协作，由内存侧端点连接主存 |
-| [内存控制器](../../../src/mem/mem_ctrl.hh)与存储介质 | 控制器排队并调度读写，介质模型描述存储组织和访问时序 | 接收内存侧请求，返回数据或完成响应。简化模型也可以将这些职责合并 |
+图的另一条分支连接 I/O 设备。CPU 可以通过设备寄存器控制外设，支持直接内存访问（DMA）的设备也可以自行发起访存。DMA 是否经过 Ruby 取决于平台配置。图中双向箭头概括请求与响应，省略了中间端口和适配器。
 
 ### Classic 和 Ruby 有什么区别？
 
@@ -45,27 +39,16 @@ flowchart TB
 |---|---|---|
 | CPU 请求入口 | CPU 通过端口把 `Packet` 发给缓存 | `RubyPort` 接收 `Packet`，由 `Sequencer` 将请求交给缓存控制器 |
 | 一致性规则 | C++ 缓存代码根据缓存块的可读、可写、脏等标志和未完成请求处理访问与探测 | SLICC 显式定义稳定态、瞬态、事件和动作，例如收到失效确认后如何改变状态 |
-| 如何找到其他副本 | `CoherentXBar` 向相关端口发起探测，可用 `SnoopFilter` 缩小探测范围 | 目录记录共享者和拥有者，按协议向相应控制器发送消息 |
+| 如何找到其他副本 | `CoherentXBar` 向相关端口发起探测，可用 `SnoopFilter` 缩小探测范围 | 目录记录共享者和独占持有者，按协议向相应控制器发送消息 |
 | 如何分析等待时间 | 关注缓存访问延迟、未命中状态寄存器（MSHR）占用、交叉开关争用和探测延迟 | 可逐条跟踪协议消息在 `MessageBuffer` 和网络中的等待，以及控制器等待数据或确认的时间 |
 
-**同一个例子：两个核都缓存了地址 A 所在的行，核 0 现在要写 A。** 假设两份副本都只读，且没有其他并发请求。核 0 已有数据，仍需取得写权限。
+在 Classic 中，可以沿 [Cache](../../../src/mem/cache/cache.cc) 和 [CoherentXBar](../../../src/mem/coherent_xbar.cc) 的探测路径追踪权限变化。本章关注上一章的 MSI 状态转换，因此接下来展开 Ruby，看看发出消息、保存状态和传输数据的组件分别在哪里。
 
-- **Classic** 中，核 0 的 [Cache](../../../src/mem/cache/cache.cc) 对普通写可发出 `UpgradeReq`。[CoherentXBar](../../../src/mem/coherent_xbar.cc) 转发探测，核 1 的缓存通过 `handleSnoop` 将副本置为无效。升级完成后，核 0 获得写权限并完成写入。
-- **Ruby 教学 MSI** 中，核 0 的 [缓存控制器](../../../src/learning_gem5/part3/MSI-cache.sm) 从 `S` 进入 `SM_AD`，发送 `GetM`。目录向核 1 发出 `Inv`，核 1 使副本失效并直接向核 0 回复 `InvAck`。如果目录数据先到，核 0 进入 `SM_A` 等待最后一个确认，收到后才进入 `M` 并完成写入。
+<a id="ruby-map"></a>
 
-**怎么选？** 如果实验主要比较缓存容量、相联度或访问延迟，通常从 Classic 入手更直接。如果要研究失效确认的到达顺序、修改协议状态转换或分析片上网络拥塞，Ruby 更适合。本章选择 Ruby，是为了跟踪上例中每条消息如何触发状态变化。目录和上述状态名属于这里选用的 MSI 协议，其他 Ruby 协议可以采用不同的组织方式。
+## 2. Ruby 整体架构
 
-### 配置和仿真时间由谁管理？
-
-上图展示被模拟的硬件关系。阅读 gem5 代码还会遇到以下仿真机制，它们作用于整张图。
-
-- **Python 配置与 SimObject** 决定创建哪些对象、各有多少个、参数如何设置以及端口怎样连接。实例化时，gem5 根据配置建立对应的 C++ 仿真对象。
-- **[Port](../../../src/mem/port.hh) 与 [Packet](../../../src/mem/packet.hh)** 分别描述通信接口和经过接口的访存事务。Packet 携带命令、地址、长度及相关数据。timing 接口允许接收方暂时拒绝请求，稍后通知发送方重试。
-- **时钟域与[事件队列](../../../src/sim/eventq.hh)** 决定组件何时运行。全局仿真时间以 tick 表示，各组件根据自己的时钟周期安排事件。图上的一条箭头可以跨越多个周期。
-
-## 2. 展开 Ruby：哪些组件相互通信？
-
-下图展示目录式 Ruby 系统的常见组织。每个框表示一类组件，可以有多个实例。实线表示请求、响应或协议消息通路，虚线表示回调或本地状态访问。外框表示 RubySystem 的管理范围。
+下图展示目录式 Ruby 系统。外框表示 `RubySystem` 的管理范围，框外是发起访存的 CPU、可选的 DMA 设备和提供存储的主存系统。实线表示请求、响应或协议消息的通路，虚线表示完成回调或对本地数据结构的访问。
 
 ```mermaid
 flowchart TB
@@ -100,25 +83,26 @@ flowchart TB
     MEMQ <-->|内存端口| MEM["主存系统"]
 ```
 
-### 如何读这张 Ruby 架构图？
+### 从图上分清三类连接
 
-先看 `RubySystem` 外框。框外的 CPU 和可选的 DMA 设备可以发起访存，主存系统负责处理 Ruby 提交的内存读写。框内的各个控制器独立运行协议状态机。**图中的连线表示组件之间可以怎样通信，每次访问实际经过哪些组件，由控制器根据协议和当前状态决定。**
+先看 CPU 到 L1 的一段。CPU 通过端口提交 `Packet`，Sequencer 把需要交给控制器的请求放入本地队列 `mandatoryQueue`。返回方向的虚线绕过了这条队列，因为 L1 完成操作时会直接调用 Sequencer 的回调函数，由它向 CPU 返回结果。
 
-- **从 CPU 侧看请求与响应。** CPU 通过 `RubyPort` 发送 `Packet`。`RubySequencer` 跟踪原始请求，将需要提交给本地缓存控制器的操作封装为 `RubyRequest`，放入 `mandatoryQueue`。反向的虚线表示控制器完成操作后回调 Sequencer，后者通过 RubyPort 向 CPU 返回响应。
-- **从缓存控制器看本地状态。** 指向 `CacheMemory` 和 `TBEs` 的两条虚线分别表示控制器可以查询和更新缓存项、跟踪尚未完成的事务。如果本地已有所需数据和权限，控制器就可以直接回调 Sequencer，无需经过消息网络。
-- **从消息网络看控制器之间的协作。** 需要其他控制器参与时，缓存控制器通过 `MessageBuffer` 收发协议消息。沿网络的各条分支，可以看到其他缓存层级、目录控制器和可选的 DMA 控制器。它们都接入同一消息网络，彼此之间的通信顺序由协议决定。
-- **从目录看主存接口。** 目录控制器沿虚线访问 `DirectoryMemory`，根据目录项判断哪些缓存持有副本、谁能提供最新数据。需要访问主存时，目录控制器才通过内存侧队列和端口提交读写，并从响应队列接收结果。
+再看从 L1 指向本地存储的两条虚线。L1 控制器在本地查询 `CacheMemory` 中的缓存项，并用事务缓冲表项（TBE）记录协议事务的进度。目录控制器与 `DirectoryMemory` 的关系也类似。**控制器决定做什么，旁边的存储结构保存做决定所需的信息。**
 
-### 教学版 MSI 实际连接了哪些组件？
+最后看图中央的消息网络。L1、其他缓存层级、目录和可选的 DMA 控制器都可以通过网络交换消息。L1 读命中时不需要进入网络，远端 L1 提供数据时也可以直接发给请求方。只有需要访问主存时，目录才会使用图下方的内存侧队列和端口。
+
+[RubySystem](../../../src/mem/ruby/system/RubySystem.py) 管理块大小、虚拟网络数量和 Sequencer 数量等全局配置。每个控制器独立执行自己的协议状态机，无需把每条消息交给 `RubySystem` 处理。
+
+### 教学版 MSI 保留了图中的哪些组件？
 
 以 [msi_caches.py](../../../configs/learning_gem5/part3/msi_caches.py) 配置两个 CPU 为例。每核的取指和数据请求共用一个 Sequencer 和一个 L1 控制器。两核通过 SimpleNetwork 连接同一个目录，配置中没有 L2、L3 或 DMA 控制器。图中省略系统端口代理和网络内部的交换节点。
 
 ```mermaid
 flowchart TB
-    C0["CPU 0"] <--> S0["Sequencer 0"]
-    C1["CPU 1"] <--> S1["Sequencer 1"]
-    S0 <--> A["L1 控制器 0"]
-    S1 <--> B["L1 控制器 1"]
+    C0["核 0"] <--> S0["Sequencer 0"]
+    C1["核 1"] <--> S1["Sequencer 1"]
+    S0 <--> A["L1 A"]
+    S1 <--> B["L1 B"]
     A -.-> CA["CacheMemory 0"]
     B -.-> CB["CacheMemory 1"]
     A <--> N["SimpleNetwork · 3 个 VNet"]
@@ -128,9 +112,127 @@ flowchart TB
     D <--> M["内存控制器"]
 ```
 
-沿图看两条不同的返回路径。目录从内存取数时，数据从目录经网络回到请求方。若另一个 L1 持有 M，目录只需转发读请求，旧持有者就会经网络分别向请求方和目录发送数据。
+把两张图对照起来看，通用图中的一个 L1 控制器框在这里展开成了 A、B 两个实例，分别对应核 0 和核 1。它们运行相同的协议，各自维护缓存数据和状态，共用一个网络和一个目录。Sequencer 与 L1 之间的双向箭头合并了本地请求队列和完成回调两条路径。
 
-### Python、SLICC 和 C++ 怎样协作？
+### 图中的控制器对应哪些类？
+
+[双核配置](../../../configs/learning_gem5/part3/msi_caches.py#L74) 创建两个 `L1Cache` 实例和一个 `DirController` 实例。下表中的 Python 父类和 C++ 类都由 SLICC 根据协议文件生成。
+
+| 图中组件 | Python 配置类 | Python 父类 | C++ 类 | 协议定义 |
+|---|---|---|---|---|
+| L1 A、L1 B | [L1Cache](../../../configs/learning_gem5/part3/msi_caches.py#L114) | `MSI_L1Cache_Controller` | `L1Cache_Controller` | [MSI-cache.sm](../../../src/learning_gem5/part3/MSI-cache.sm#L44) |
+| 目录控制器 | [DirController](../../../configs/learning_gem5/part3/msi_caches.py#L180) | `MSI_Directory_Controller` | `Directory_Controller` | [MSI-dir.sm](../../../src/learning_gem5/part3/MSI-dir.sm#L47) |
+
+两个 C++ 类都位于 `gem5::ruby::MSI` 命名空间，继承自 [AbstractController](../../../src/mem/ruby/slicc_interface/AbstractController.hh#L85)。L1 控制器查询 `CacheMemory` 中的缓存项来判断能否本地命中，目录控制器查询 `DirectoryMemory` 中的目录项来决定向谁取数。
+
+## 3. 控制器如何分工，状态存在哪里？
+
+### 3.1 CPU 接口与本地请求队列
+
+架构图把 `RubyPort` 和 `RubySequencer` 画在同一个框里，因为 Python 中的 `RubySequencer` 对应 C++ 的 `Sequencer`，它继承了 `RubyPort` 的端口接口。两者各自解决一个问题。
+
+- [RubyPort](../../../src/mem/ruby/system/RubyPort.cc) 负责与 CPU 通信。它接收 Packet，记住响应应当返回哪个端口，并在请求暂时无法接收时处理重试。
+- [Sequencer](04_sequencer.md) 负责跟踪尚未完成的 CPU 操作。它按缓存行地址登记请求，同时保留每笔操作的原始 Packet，以便完成时找到具体的字节范围和访问类型。
+
+需要交给 L1 的操作会被封装成 `RubyRequest`，进入 `mandatoryQueue`。这是一个本地 MessageBuffer，连接同一核心的 Sequencer 和 L1 控制器。L1 取走队首消息后，Sequencer 仍保留尚未完成的 CPU 请求。
+
+### 3.2 缓存控制器与本地状态
+
+缓存控制器读取输入消息，结合块地址对应的状态选择动作。动作可以更新权限、读写数据、发送新消息，或者通过回调通知 Sequencer 请求已经完成。
+
+| 结构 | 保存什么 | 为什么需要它 |
+|---|---|---|
+| [CacheMemory](../../../src/mem/ruby/structures/CacheMemory.hh) | 按组、路组织缓存项，维护查找和替换所需的信息 | 决定本地能否找到某行、是否有空位以及需要替换哪一行 |
+| 缓存项 Entry | 协议定义的单行信息，通常包含状态和数据块 DataBlock | 同一行的数据可能已在本地，但当前权限只允许读。控制器还需查状态才能决定能否写 |
+| [事务表 TBETable](../../../src/mem/ruby/structures/TBETable.hh) 与表项 TBE | 记录正在进行的协议事务，可包含瞬态、待收确认数和临时数据 | 消息分多次到达，控制器要在两次唤醒之间保留进度。哪些事务分配 TBE 由协议决定 |
+
+**Sequencer 请求表和 TBE 为什么同时存在？** 前者回答“还有哪些 CPU 操作需要返回结果”，后者回答“这条缓存行的协议事务还缺什么条件”。多笔操作可以等待同一行的同一次取数，两个表的条目数因此可以不同。
+
+### 3.3 Entry 和 TBE 都有状态字段，控制器读哪一个？
+
+教学版 MSI 的 [getState() 和 setState()](../../../src/learning_gem5/part3/MSI-cache.sm#L224) 要放在一起读。查询时优先读有效 TBE，其次读有效 Entry，两者都没有则返回 I。转换结束时，`setState()` 把新状态写入所有仍有效的 Entry 和 TBE。
+
+下表跟踪同一个 L1 从读入一行到逐出它的状态变化。假设写升级时还有一个共享者，目录数据先于失效确认到达。
+
+| 转换完成后 | Entry.CacheState | TBE.TBEState | getState() |
+|---|---|---|---|
+| 初始未分配 | 无 | 无 | I |
+| 发出 GetS | IS_D | IS_D | IS_D |
+| 读数据返回 | S | 无 | S |
+| 发出 GetM | SM_AD | SM_AD | SM_AD |
+| 收到数据，仍等确认 | SM_A | SM_A | SM_A |
+| 收齐确认，完成写入 | M | 无 | M |
+| 发出 PutM | MI_A | 无 | MI_A |
+| 收到 PutAck | 无 | 无 | I |
+
+`SM_A` 时，两处状态相同，剩余确认数只保存在 TBE 中。`MI_A` 时，控制器依靠保留的 Entry 等待 PutAck。可见 Entry 也能记录瞬态，是否分配 TBE 要看具体转换。
+
+### 3.4 目录控制器与主存
+
+L1 只知道自己的权限。要确定其他缓存是否持有副本、写入前应当通知谁，就要查目录。教学版 MSI 的 [DirectoryMemory](../../../src/mem/ruby/structures/DirectoryMemory.hh) 按行保存目录状态、共享者集合和独占持有者（Owner）。目录项本身不保存整行数据。
+
+[目录控制器](07_directory_controller.md) 根据这些记录决定向谁取数。若某个 L1 持有 `M`，主存中的值可能已经过期，目录就要把读请求转发给这个 L1。若需要读写主存，目录将操作提交给内存控制器，由后者负责排队和调度。
+
+## 4. 组件之间怎样传递消息？
+
+### 4.1 哪些队列接入了网络？
+
+架构图里从 L1 连到网络的一条双向线，实际由多条单向通路组成。沿其中一个方向展开，可以看到发送和接收两端各有一个 MessageBuffer。
+
+```mermaid
+flowchart LR
+    S["发送控制器"] --> O["输出 MessageBuffer"]
+    O --> N["网络 · 路由与传输"]
+    N --> I["输入 MessageBuffer"]
+    I --> R["接收控制器"]
+```
+
+- **[MessageBuffer](05_message_buffer.md)** 保存等待处理的消息，记录最早就绪时间，并安排消费者唤醒。消息已经在队列里、已经就绪、已经被控制器处理，是三个不同的时间点。
+- **虚拟网络（VNet）** 对不同用途的消息进行逻辑分组。协议可以将请求、转发、响应分开，使解除等待所需的响应有独立的接收通道。分组数量和用途由协议定义。
+- **拓扑与路由** 分别决定哪些节点之间有链路、消息经哪些链路到达目的地。控制器依据协议指定目的地，网络负责传送。
+- **[SimpleNetwork](../../../src/mem/ruby/network/simple/) 与 [Garnet](../part5/README.md)** 提供不同粒度的传输模型。前者通过交换节点、链路和缓冲区模拟消息传输，后者进一步模拟 flit、虚拟通道、交换仲裁和 credit 流控。
+
+判断一条消息是否经过网络，要看队列两端连接的组件。对照 [L1 队列声明](../../../src/learning_gem5/part3/MSI-cache.sm#L58)、[目录队列声明](../../../src/learning_gem5/part3/MSI-dir.sm#L63)和 [Python 连线](../../../configs/learning_gem5/part3/msi_caches.py#L158)，就能从下表查到每类消息的发送端和接收端。
+
+| VNet | 发送队列 | 接收队列 | 消息 |
+|---|---|---|---|
+| 0 请求 | L1 的 requestToDir | 目录的 requestFromCache | GetS、GetM、PutS、PutM |
+| 1 转发 | 目录的 forwardToCache | L1 的 forwardFromDir | 转发的 GetS、GetM、Inv、PutAck |
+| 2 响应 | 目录的 responseToCache | L1 的 responseFromDirOrSibling | Data |
+| 2 响应 | L1 的 responseToDirOrSibling | 另一 L1 的 responseFromDirOrSibling | Data、InvAck |
+| 2 响应 | L1 的 responseToDirOrSibling | 目录的 responseFromCache | Data |
+
+注意 `PutAck` 和 `InvAck` 的路径不同。前者由目录通过转发网络发给逐出方，后者由失效方通过响应网络直接发给写请求者。`mandatoryQueue`、`requestToMemory` 和 `responseFromMemory` 都是本地队列，不占用 VNet。
+
+### 4.2 端口、队列和状态机各自处理什么？
+
+同一笔访问跨过不同接口时，携带的信息也会改变。CPU 侧关心字节地址和访问长度，控制器之间关心哪一行需要什么权限。控制器收到消息后，还要根据来源和本地状态决定触发哪个事件。
+
+| 类型 | 使用位置 | 在教学版 MSI 中的例子 |
+|---|---|---|
+| [Request](../../../src/mem/request.hh) | gem5 访存请求的属性 | 地址、长度和访问标志 |
+| Packet | CPU 与 Ruby 之间、目录与主存之间 | 关联 Request，携带 ReadReq、ReadResp 等命令和数据 |
+| RubyRequest | Sequencer 到本地控制器 | LD、ST、IFETCH |
+| [RequestMsg](../../../src/learning_gem5/part3/MSI-msg.sm) | 控制器间的请求与转发 | GetS、GetM、Inv、PutM、PutAck |
+| ResponseMsg | 控制器间的数据与失效确认 | Data、InvAck |
+| MemoryMsg | 目录与内存端口之间的本地队列 | MEMORY_READ、MEMORY_WB |
+| Event | 控制器根据输入在本地触发 | Load、DataOwner、MemAck |
+
+同一条 `Data` 消息到达 L1 后，可能触发不同事件。来自另一个 L1 的数据触发 `DataOwner`，来自目录的数据还要结合待收确认数判断。具体规则见[上一章的消息与事件映射](01_msi.md#lookup)。
+
+在本地队列里，[RubyRequest](../../../src/mem/ruby/slicc_interface/RubyRequest.hh) 同时保留两种地址。`m_PhysicalAddress` 与 `m_Size` 指明 CPU 要访问的字节范围，`m_LineAddress` 用于查找缓存行。`m_Type` 记录交给协议的请求类型，`m_pkt` 指向原始 Packet。
+
+### 4.3 目录怎样把 MemoryMsg 交给主存？
+
+1. [目录控制器](../../../src/learning_gem5/part3/MSI-dir.sm#L215) 把 MemoryMsg 放入 `requestToMemory`。
+2. [serviceMemoryQueue()](../../../src/mem/ruby/slicc_interface/AbstractController.cc#L265) 读取消息，创建新的 Request 和 Packet，通过内存端口发送。普通 timing 请求若被拒绝，消息保留在队首，等待重试。
+3. [recvTimingResp()](../../../src/mem/ruby/slicc_interface/AbstractController.cc#L377) 将返回的 Packet 转成 MemoryMsg，放入 `responseFromMemory`。目录的 `memQueue_in` 根据消息类型触发 `MemData` 或 `MemAck`。
+
+这里创建的 Packet 属于内存侧。CPU 提交的原始 Packet 仍由 Sequencer 保存，因此主存可以传输整行，CPU 只接收自己请求的字节。
+
+## 5. 架构图中的组件怎样运行？
+
+### 5.1 Python、SLICC 和 C++ 怎样协作？
 
 ```mermaid
 flowchart LR
@@ -147,173 +249,13 @@ flowchart LR
     C -->|编译后实例化| O
 ```
 
-要改变控制器的连接方式，先看 Python 配置。要改变收到 GetS 后的动作，先看 [MSI-dir.sm](../../../src/learning_gem5/part3/MSI-dir.sm)。要追踪一次内存请求怎样转换为 Packet，再看生成的控制器所继承的 [AbstractController](../../../src/mem/ruby/slicc_interface/AbstractController.cc)。
+构建 gem5 时，SLICC 编译器根据协议文件中的状态、事件和转换规则生成 C++ 控制器代码。运行仿真时，Python 配置决定创建多少个控制器实例，以及各实例怎样连接队列、缓存和网络。
 
-## 3. Ruby 核心组件
+对照双核拓扑图，A 和 B 使用同一份 [MSI-cache.sm](../../../src/learning_gem5/part3/MSI-cache.sm) 生成的代码，但它们有各自的缓存项和事务表。修改 L1 收到失效请求后的动作要看这份协议文件，修改两个 L1 的网络连接则要看 [msi_caches.py](../../../configs/learning_gem5/part3/msi_caches.py)。
 
-### 3.1 RubySystem 与请求入口
+### 5.2 消息到达后，谁让控制器继续运行？
 
-| 组件 | 负责什么 | 需要区分的概念 |
-|---|---|---|
-| [RubySystem](../../../src/mem/ruby/system/RubySystem.py) | 管理 Ruby 的全局信息，包括块大小、虚拟网络数量和 Sequencer 数量 | 控制器分别执行状态转换，消息通过网络传递，无需逐条交给 RubySystem 裁决 |
-| [RubyPort](../../../src/mem/ruby/system/RubyPort.cc) | 提供面向 gem5 端口的通用接口，接收 Packet、保存响应返回路径、处理重试 | 端口接受请求表示 Ruby 已接手，请求仍可能等待数据或权限 |
-| [RubySequencer](04_sequencer.md) | 继承 RubyPort 的端口能力，将 CPU 请求转为 Ruby 内部请求，跟踪未完成的 Packet，并在回调时处理数据和返回响应 | 按块地址组织请求，同时保留各笔操作的字节范围和访问类型 |
-| mandatoryQueue | 将 Sequencer 产生的 RubyRequest 交给本地缓存控制器 | 属于本地 MessageBuffer，消息就绪后由控制器读取，不占用控制器之间的网络 |
-| DMASequencer 与 DMA 控制器 | 将设备访存接入 Ruby，并按协议参与一致性交互 | 仅在配置需要且协议支持时创建。设备端的请求粒度和缓存行为可与 CPU 不同 |
-
-### 3.2 缓存控制器与本地状态
-
-缓存控制器读取输入消息，结合块地址对应的状态选择动作。动作可以更新权限、读写数据、发送新消息，或者通过回调通知 Sequencer 请求已经完成。
-
-| 结构 | 保存什么 | 为什么需要它 |
-|---|---|---|
-| [CacheMemory](../../../src/mem/ruby/structures/CacheMemory.hh) | 按组、路组织缓存项，维护查找和替换所需的信息 | 决定本地能否找到某行、是否有空位以及需要替换哪一行 |
-| 缓存项 Entry | 协议定义的单行信息，通常包含状态和数据块 DataBlock | 同一行的数据可能已在本地，但当前权限只允许读。控制器还需查状态才能决定能否写 |
-| [事务表 TBETable](../../../src/mem/ruby/structures/TBETable.hh) 与表项 TBE | 记录正在进行的协议事务，可包含瞬态、待收确认数和临时数据 | 消息分多次到达，控制器要在两次唤醒之间保留进度。哪些事务分配 TBE 由协议决定 |
-| 其他缓存层级 | 可由多个控制器和存储分区组成，保存更大范围的数据或一致性信息 | 协议和配置共同决定层数、共享范围、地址映射以及各层承担的职责 |
-
-**Sequencer 请求表和 TBE 为什么同时存在？** 前者回答“还有哪些 CPU 操作需要返回结果”，后者回答“这条缓存行的协议事务还缺什么条件”。多笔操作可以等待同一行的同一次取数，两个表的条目数因此可以不同。
-
-### 3.3 同一行的状态存在哪里？
-
-教学版 MSI 的 [getState() 和 setState()](../../../src/learning_gem5/part3/MSI-cache.sm#L224) 要放在一起读。查询时优先读有效 TBE，其次读有效 Entry，两者都没有则返回 I。转换结束时，`setState()` 把新状态写入所有仍有效的 Entry 和 TBE。
-
-下表沿一条缓存行从首次读取跟到逐出。假设升级时数据先到，仍缺一条失效确认。
-
-| 转换完成后 | Entry.CacheState | TBE.TBEState | getState() |
-|---|---|---|---|
-| 初始未分配 | 无 | 无 | I |
-| 发出 GetS | IS_D | IS_D | IS_D |
-| 读数据返回 | S | 无 | S |
-| 发出 GetM | SM_AD | SM_AD | SM_AD |
-| 收到数据，仍等确认 | SM_A | SM_A | SM_A |
-| 收齐确认，完成写入 | M | 无 | M |
-| 发出 PutM | MI_A | 无 | MI_A |
-| 收到 PutAck | 无 | 无 | I |
-
-`SM_A` 时，两处状态相同，剩余确认数只保存在 TBE 中。`MI_A` 时，控制器依靠保留的 Entry 等待 PutAck。可见 Entry 也能记录瞬态，是否分配 TBE 要看具体转换。
-
-### 3.4 目录和主存的分工
-
-| 组件 | 核心问题 | 主要职责 |
-|---|---|---|
-| [目录控制器](07_directory_controller.md) | 谁能提供最新数据？授予权限前还要通知谁？ | 根据目录状态选择数据来源，协调转发、失效、写回和权限变更 |
-| [DirectoryMemory](../../../src/mem/ruby/structures/DirectoryMemory.hh) | 某个块地址对应哪些一致性记录？ | 保存协议定义的目录项，常见字段包括状态、共享者集合和独占持有者 |
-| 内存侧队列与端口 | 怎样把协议动作交给主存系统？ | 请求队列暂存读写操作，内存端口连接外部内存系统，响应队列把返回结果交给协议控制器 |
-| 主存系统 | 何时能完成实际的内存访问？ | 根据内存模型处理排队、读写与时序，向请求端返回结果 |
-
-在写回式缓存中，最新数据可能只存在于某个缓存内，主存副本仍是旧值。因此目录控制器需要先判断数据来源。内存控制器负责调度已经交给主存的读写，两者的职责在这里分开。
-
-### 3.5 消息队列与互连网络
-
-```mermaid
-flowchart LR
-    S["发送控制器"] --> O["输出 MessageBuffer"]
-    O --> N["网络 · 路由与传输"]
-    N --> I["输入 MessageBuffer"]
-    I --> R["接收控制器"]
-```
-
-- **[MessageBuffer](05_message_buffer.md)** 保存等待处理的消息，记录最早就绪时间，并安排消费者唤醒。消息已经在队列里、已经就绪、已经被控制器处理，是三个不同的时间点。
-- **虚拟网络（VNet）** 对不同用途的消息进行逻辑分组。协议可以将请求、转发、响应分开，使解除等待所需的响应有独立的接收通道。分组数量和用途由协议定义。
-- **拓扑与路由** 分别决定哪些节点之间有链路、消息经哪些链路到达目的地。控制器依据协议指定目的地，网络负责传送。
-- **[SimpleNetwork](../../../src/mem/ruby/network/simple/) 与 [Garnet](../part5/README.md)** 提供不同粒度的传输模型。前者通过交换节点、链路和缓冲区模拟消息传输，后者进一步模拟 flit、虚拟通道、交换仲裁和 credit 流控。
-
-队列也用于本地通信和内存侧通信。判断一条消息是否经过网络，要看队列两端接到了哪里。
-
-## 4. 一笔访问会用到哪些消息？
-
-| 类型 | 使用位置 | 在教学版 MSI 中的例子 |
-|---|---|---|
-| [Request](../../../src/mem/request.hh) | gem5 访存请求的属性 | 地址、长度和访问标志 |
-| Packet | CPU 与 Ruby 之间、目录与主存之间 | 关联 Request，携带 ReadReq、ReadResp 等命令和数据 |
-| RubyRequest | Sequencer 到本地控制器 | LD、ST、IFETCH |
-| [RequestMsg](../../../src/learning_gem5/part3/MSI-msg.sm) | 控制器间的请求与转发 | GetS、GetM、Inv、PutM、PutAck |
-| ResponseMsg | 控制器间的数据与失效确认 | Data、InvAck |
-| MemoryMsg | 目录与内存端口之间的本地队列 | MEMORY_READ、MEMORY_WB |
-| Event | 控制器根据输入在本地触发 | Load、DataOwner、MemAck |
-
-同一条 `Data` 消息到达 L1 后，可能触发不同事件。来自另一个 L1 的数据触发 `DataOwner`，来自目录的数据还要结合待收确认数判断。具体规则见[上一章的消息与事件映射](01_msi.md#lookup)。
-
-### CPU 侧如何确定访问范围？
-
-[MSI-cache.sm](../../../src/learning_gem5/part3/MSI-cache.sm) 将 `mandatoryQueue` 声明为 `MessageBuffer *`。队列内部成员见[源码速查](#source-index)。这里需要区分队列和队列中的 [RubyRequest](../../../src/mem/ruby/slicc_interface/RubyRequest.hh)。
-
-- `m_PhysicalAddress` 和 `m_Size` 表示本次操作访问哪些字节，`m_LineAddress` 表示控制器应查找哪条缓存行。例如，块大小为 64 B 时，从 `0x1048` 读 4 B，对应的行地址是 `0x1040`。
-- `m_Type` 表示交给协议的请求类型，`m_pkt` 指向原始 Packet。
-- Sequencer 根据控制器的 `mandatoryQueueLatency()` 设置入队延迟。MSI 的输入端口 `mandatory_in` 用 `isReady(clockEdge())` 检查就绪情况，再通过 `peek` 查看队首消息。具体状态转换中的 `popMandatoryQueue` 才会移除消息。
-
-### 教学版 MSI 如何分配 VNet？
-
-对照 [L1 队列声明](../../../src/learning_gem5/part3/MSI-cache.sm#L58)、[目录队列声明](../../../src/learning_gem5/part3/MSI-dir.sm#L63)和 [Python 连线](../../../configs/learning_gem5/part3/msi_caches.py#L158)，可以从发送队列追到接收队列。
-
-| VNet | 发送队列 | 接收队列 | 消息 |
-|---|---|---|---|
-| 0 请求 | L1 的 requestToDir | 目录的 requestFromCache | GetS、GetM、PutS、PutM |
-| 1 转发 | 目录的 forwardToCache | L1 的 forwardFromDir | 转发的 GetS、GetM、Inv、PutAck |
-| 2 响应 | 目录的 responseToCache | L1 的 responseFromDirOrSibling | Data |
-| 2 响应 | L1 的 responseToDirOrSibling | 另一 L1 的 responseFromDirOrSibling | Data、InvAck |
-| 2 响应 | L1 的 responseToDirOrSibling | 目录的 responseFromCache | Data |
-
-注意 `PutAck` 和 `InvAck` 的路径不同。前者由目录通过转发网络发给逐出方，后者由失效方通过响应网络直接发给写请求者。`mandatoryQueue`、`requestToMemory` 和 `responseFromMemory` 都是本地队列，不占用 VNet。
-
-### 目录怎样把 MemoryMsg 交给主存？
-
-1. [目录控制器](../../../src/learning_gem5/part3/MSI-dir.sm#L215) 把 MemoryMsg 放入 `requestToMemory`。
-2. [serviceMemoryQueue()](../../../src/mem/ruby/slicc_interface/AbstractController.cc#L265) 读取消息，创建新的 Request 和 Packet，通过内存端口发送。普通 timing 请求若被拒绝，消息保留在队首，等待重试。
-3. [recvTimingResp()](../../../src/mem/ruby/slicc_interface/AbstractController.cc#L377) 将返回的 Packet 转成 MemoryMsg，放入 `responseFromMemory`。目录的 `memQueue_in` 根据消息类型触发 `MemData` 或 `MemAck`。
-
-CPU 只读 4 B 时，Sequencer 仍保存这笔 4 B 请求的原始 Packet。目录为一次整行读创建另一份 Packet，两端可以有不同的地址和长度。
-
-<a id="read-path"></a>
-
-## 5. 一次访存请求的完整生命周期
-
-### L1 读未命中，目录从内存取数
-
-假设缓存行大小为 64 B，CPU 从 `0x1048` 读 4 B。L1 和目录对 `0x1040` 这一行均处于 I，缓存有空路，TBE 也有空位。图中将目录的内存队列和端口合并为一个参与者。
-
-```mermaid
-sequenceDiagram
-    participant C as CPU
-    participant Q as RubyPort / Sequencer
-    participant L as L1 控制器
-    participant D as 目录
-    participant P as 内存侧队列与端口
-    participant M as 主存
-    C->>Q: ReadReq · 0x1048，4 B
-    Q->>L: mandatoryQueue 中的 RubyRequest · LD
-    Note over L: Load 触发 I → IS_D，分配 Entry 和 TBE
-    L->>D: VNet 0 · GetS，0x1040
-    Note over L: 请求已出队，CPU 仍在等待
-    D->>P: MEMORY_READ，目录进入 S_m
-    P->>M: ReadReq · 0x1040，64 B
-    M-->>P: ReadResp · 整行数据
-    P-->>D: MemoryMsg 触发 MemData
-    D-->>L: VNet 2 · Data，Acks = 0
-    Note over L: DataDirNoAcks 触发 IS_D → S
-    L-->>Q: readCallback · 整行数据
-    Q-->>C: ReadResp · 偏移 8 起的 4 B
-```
-
-### 本地请求出队后，谁还记得它？
-
-1. RubyPort 将返回端口压入 Packet 的状态栈。Sequencer 把请求登记到 `m_RequestTable[0x1040]`，再把 RubyRequest 放入 mandatoryQueue。
-2. 控制器执行 `transition(I, Load, IS_D)`，依次预留缓存项、分配 TBE、发送 `GetS`、移除 mandatoryQueue 队首。此时 **本地请求已经出队，CPU 仍在等待**。Sequencer 保留原始 Packet，TBE 记录该行正在等数据。
-3. 目录控制器通过 DirectoryMemory 找到该行的目录项，根据状态决定由谁提供数据。控制器间的请求和响应通过网络两端的 MessageBuffer 传递。
-4. 本例中，目录的 Data 触发 `DataDirNoAcks` 后，缓存控制器从 `IS_D` 转到 `S`。它将整行数据写入缓存、释放 TBE，并通过 `externalLoadHit` 回调 Sequencer。Sequencer 根据原始 Packet 取出偏移 8 开始的 4 个字节，RubyPort 沿保存的端口返回响应。
-
-### 换一个初始状态，哪些步骤会改变？
-
-| 场景 | 消息路径 | CPU 操作何时可以完成 |
-|---|---|---|
-| 本地 S 或 M，CPU 读 | L1 直接回调 Sequencer，无需网络和目录 | 本地读命中后 |
-| 本地 I，另一 L1 持有 M，CPU 读 | 目录转发 GetS，旧 Owner 向读者和目录各发一份 Data | 读者收到旧 Owner 数据即可，目录另等写回确认 |
-| 本地 S，另一 L1 也持有 S，CPU 写 | 目录收到 GetM 后向内存取数，同时向另一 L1 发 Inv | 写请求者收到目录数据并收齐 InvAck 后，两者顺序不限 |
-
-## 6. 消息到达后，谁让控制器继续运行？
-
-以 GetS 返回的数据到达 L1 的输入队列为例。网络负责把消息送到队列，控制器在被唤醒后检查是否能处理它。
+组件之间的连线只说明消息能送到哪里。消息何时可用、控制器何时检查队列，由消息的就绪时间和[事件队列](../../../src/sim/eventq.hh)共同决定。gem5 用 tick 表示仿真时间，各组件按自己的时钟域安排事件。
 
 ```mermaid
 flowchart TD
@@ -331,11 +273,13 @@ flowchart TD
 
 [MessageBuffer 入队逻辑](../../../src/mem/ruby/network/MessageBuffer.cc#L300) 根据消息就绪时间安排消费者唤醒。教学版 [L1 输入端口](../../../src/learning_gem5/part3/MSI-cache.sm#L302) 依次检查响应、转发和本地请求。一次唤醒能处理的转换数量还受控制器每周期转换上限约束。
 
-例如，L1 处于 SM_AD 时收到 FwdGetM，消息即使已就绪也要等待。响应端口仍可处理让本次升级完成的数据和确认。等 L1 进入 M，才能处理转发并交出最新数据。这里的 `stall` 保留队首消息，和把消息移入按地址管理的等待表是两种操作。仿真时间如何推进可参阅 [EventQueue 笔记](../part6/event-queue.zh.md)。
+消息已经就绪，控制器也可能暂时无法处理它。处于 `SM_AD` 的 L1 必须先完成自己的写升级，才能处理收到的 `FwdGetM`。这时转发消息留在队首，响应端口仍能接收完成升级所需的数据和确认。更多细节见 [EventQueue 笔记](../part6/event-queue.zh.md)。
 
 <a id="source-index"></a>
 
-## 7. 源码阅读与成员变量速查
+## 6. 源码速查
+
+对照架构图阅读源码时，可以从下表选择入口。成员变量和实现细节收在折叠区，首次阅读可直接看[章末示例](#read-path)。
 
 | 想弄清的问题 | 优先查看 |
 |---|---|
@@ -344,6 +288,25 @@ flowchart TD
 | 哪个控制器可以授予权限、发送消息或结束事务？ | [教学版 MSI](../../../src/learning_gem5/part3/) 与[其他协议](../../../src/mem/ruby/protocol/)中的状态、输入端口、转换和动作 |
 | 数据、权限和未完成进度分别放在哪里？ | 协议定义的 Entry、TBE 与 [Ruby 存储结构](../../../src/mem/ruby/structures/) |
 | 消息为什么还没有被接收端处理？ | [MessageBuffer.cc](../../../src/mem/ruby/network/MessageBuffer.cc)、[网络实现](../../../src/mem/ruby/network/)和接收控制器的输入端口 |
+
+<details>
+<summary>展开查看系统配置、端口、缓存、事务表和队列的成员说明</summary>
+
+### 系统与端口
+
+| 组件 | 主要职责 | 与其他组件的关系 |
+|---|---|---|
+| [System](../../../src/sim/system.hh) | 描述被模拟系统的全局属性，包括物理地址范围、缓存行大小和内存访问模式 | 为处理器、内存及设备提供共同的系统上下文 |
+| CPU | 执行指令，发出取指、读写和地址翻译相关的访存请求 | 通过端口连接缓存层次，接收数据或操作完成响应 |
+| I/O 设备与 DMA | 设备提供外设功能。支持直接内存访问（DMA）的设备可以自行发起访存 | CPU 可通过设备寄存器控制设备。DMA 的连接位置和一致性要求由平台配置决定 |
+| I/O 互连与桥接 | 按地址范围转发设备访问，衔接不同的端口和总线 | 连接处理器侧与设备侧。具体平台可以与内存互连共用部分通路 |
+| [Classic](../../../src/mem/cache/) | 用缓存对象和互连建立缓存层次，常用一致性交叉开关传递探测请求 | 缓存处理命中、未命中、替换及一致性探测 |
+| [Ruby](../../../src/mem/ruby/) | 用协议状态机描述缓存权限和数据如何在多个参与者之间转移 | 控制器通过消息网络协作，由内存侧端点连接主存 |
+| [内存控制器](../../../src/mem/mem_ctrl.hh)与存储介质 | 控制器排队并调度读写，介质模型描述存储组织和访问时序 | 接收内存侧请求，返回数据或完成响应。简化模型也可以将这些职责合并 |
+
+- **Python 配置与 SimObject** 决定创建哪些对象、各有多少个、参数如何设置以及端口怎样连接。实例化时，gem5 根据配置建立对应的 C++ 仿真对象。
+- **[Port](../../../src/mem/port.hh) 与 [Packet](../../../src/mem/packet.hh)** 分别描述通信接口和经过接口的访存事务。Packet 携带命令、地址、长度及相关数据。timing 接口允许接收方暂时拒绝请求，稍后通知发送方重试。
+- **时钟域与[事件队列](../../../src/sim/eventq.hh)** 决定组件何时运行。全局仿真时间以 tick 表示，各组件根据自己的时钟周期安排事件。图上的一条箭头可以跨越多个周期。
 
 ### RubyPort 如何记住响应要发回哪里？
 
@@ -367,6 +330,10 @@ flowchart TD
 | `m_type`、`m_second_type` | 前者记录 Sequencer 处理该操作时使用的类型，后者用于向协议发出请求。两者可以不同。 |
 | `m_outstanding_count`、`m_max_outstanding_requests` | 记录未完成请求数及其上限。同一行可以挂多笔请求，所以请求数可能大于表中不同地址的数量。 |
 | `deadlockCheckEvent`、`m_deadlock_threshold` | 定期检查未完成请求的等待时间，帮助定位长期没有进展的访问。 |
+
+### mandatoryQueue 何时出队？
+
+Sequencer 根据控制器的 `mandatoryQueueLatency()` 设置入队延迟。[MSI 的本地输入端口](../../../src/learning_gem5/part3/MSI-cache.sm#L409) 用 `isReady(clockEdge())` 检查就绪情况，再通过 `peek` 查看队首消息。具体转换中的 `popMandatoryQueue` 才会移除消息。
 
 ### CacheMemory 如何定位一条缓存行？
 
@@ -414,4 +381,37 @@ flowchart TD
 
 教学版 [MSI-dir.sm](../../../src/learning_gem5/part3/MSI-dir.sm) 的 `getDirectoryEntry()` 按需分配目录项。这里的 Entry 用 `DirState` 记录目录状态，用两个 `NetDest` 集合 `Sharers` 和 `Owner` 分别记录共享者和独占持有者。与缓存侧 Entry 相比，这个定义没有 `DataBlk` 字段。
 
-下一章进入 [SLICC](03_slicc.md)，把图中的控制器拆成输入端口、事件、状态转换和动作。
+</details>
+
+<a id="read-path"></a>
+
+## 7. 例子：CPU 读 4 B，主存为什么返回 64 B？
+
+回到上一章中核 0 第一次读 X 的时刻。假设 X 占 4 B，起始物理地址是 `0x1048`，缓存行大小是 64 B。X 所在行从 `0x1040` 开始，行内偏移为 `0x1048 − 0x1040 = 8`。A 和目录对这一行都处于 `I`，A 的目标组有空路，事务表也有空位。图中 A 与目录之间的消息经过 Ruby 网络，目录与主存之间的读写经过内存端口。
+
+```mermaid
+sequenceDiagram
+    participant C as 核 0
+    participant Q as Sequencer 0
+    participant L as L1 A
+    participant D as 目录
+    participant M as 主存
+    C->>Q: ReadReq · 0x1048，4 B
+    Q->>L: mandatoryQueue · RubyRequest
+    L->>D: GetS · 0x1040，A 进入 IS_D
+    D->>M: ReadReq · 0x1040，64 B
+    M-->>D: 返回整行数据
+    D-->>L: Data · A 进入 S
+    L-->>Q: readCallback · 整行数据
+    Q-->>C: ReadResp · 4 B
+```
+
+沿图看三个位置，就能解释两端的长度为什么不同。
+
+1. **Sequencer 保存原始请求。** 它按行地址 `0x1040` 登记请求，原始 Packet 保留了 CPU 要读的地址 `0x1048` 和长度 4 B。
+2. **L1 申请整行的读权限。** A 没有这一行，于是预留 Entry、分配 TBE，发出 `GetS`。此时本地请求已经出队，TBE 记录 A 正在等数据。目录通过内存端口另发一笔 64 B 的读请求。
+3. **Sequencer 取出 4 B。** A 收到数据后填入整行、释放 TBE，并回调 Sequencer。Sequencer 根据原始 Packet 取出行内偏移 8～11 的四个字节，经 RubyPort 返回给核 0。
+
+如果核 0 随后再读 X，且 A 仍持有这条 `S` 行，图中从 A 到目录、再到主存的往返都可以省去。CPU 仍通过同一个 Sequencer 得到这 4 B。
+
+下一章进入 [SLICC](03_slicc.md)，从图中 A 发出 `GetS` 的那一步看起，了解控制器怎样从输入消息中识别 `Load` 事件并执行 `I → IS_D`。
