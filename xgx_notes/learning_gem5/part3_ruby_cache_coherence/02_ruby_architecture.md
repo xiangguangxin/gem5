@@ -1,82 +1,164 @@
-# 02 · Ruby 系统架构与请求路径
+# 02 · gem5 系统架构与 Ruby 内存子系统
 
-[目录](README.md) · [上一章 · MSI 基础](01_msi.md)
+[Part 3 目录](README.md) · [上一章 · MSI 基础](01_msi.md) · [下一章 · SLICC](03_slicc.md)
 
-## 双核系统架构
-
-下图对应 [simple_ruby.py](../../../configs/learning_gem5/part3/simple_ruby.py) 和 [msi_caches.py](../../../configs/learning_gem5/part3/msi_caches.py) 的 timing 访问路径。实线表示请求或数据通路，虚线表示 L1 完成访问后的回调。
+## 1. gem5 系统架构总览
 
 ```mermaid
 flowchart TB
-    C0[CPU 0] <--> Q0[RubySequencer 0]
-    C1[CPU 1] <--> Q1[RubySequencer 1]
-    Q0 -->|mandatoryQueue| L0["L1 控制器 0 · CacheMemory / TBEs"]
-    Q1 -->|mandatoryQueue| L1["L1 控制器 1 · CacheMemory / TBEs"]
-    L0 -.->|callback| Q0
-    L1 -.->|callback| Q1
-    L0 <--> N["SimpleNetwork · 请求 / 转发 / 响应"]
-    L1 <--> N
-    N <--> D["目录控制器 · DirectoryMemory"]
-    D -->|requestToMemory| M["MemCtrl · DDR3"]
-    M -->|responseFromMemory| D
+    subgraph SYS["System · 被模拟的系统"]
+        CPU["处理器核心 CPU"]
+        DEV["I/O 设备与 DMA（可选）"]
+        IO["I/O 互连与桥接（按需配置）"]
+        subgraph H["缓存与一致性子系统 · 常见实现选择"]
+            CL["Classic · Cache 与交叉开关"]
+            RU["Ruby · 协议控制器与消息网络"]
+        end
+        MEM["内存系统 · 内存控制器与存储介质"]
+        CPU <-->|取指与数据访问| H
+        CPU <-->|设备寄存器访问| IO
+        IO <--> DEV
+        DEV <-->|可选 DMA 访存路径| H
+        H <-->|内存请求与响应| MEM
+    end
 ```
 
-每个 L1 保存本核的数据副本。目录按块地址记录共享者集合 `Sharers` 和独占持有者 `Owner`。两个 L1 可以经网络直接交换数据和确认。图中将三个交换节点及其链路合并为一个网络节点。
+图中的双向箭头表示组件之间可以交换请求和响应，省略了中间端口和适配器。gem5 允许配置不同的系统拓扑。图中 Classic 和 Ruby 并列展示两种常见的缓存层次实现，读图时沿所选实现向下看。本章后续展开 **Ruby**。
 
-## 跟踪一次普通 CPU 读
-
-从 [MyCacheSystem.setup](../../../configs/learning_gem5/part3/msi_caches.py#L54) 开始，把 Python 连接关系和 C++ 调用对应起来。这里讨论可缓存的 timing 请求。
-
-| 边界 | 从哪里进入 | 发生了什么 |
+| 组件 | 主要职责 | 与其他组件的关系 |
 |---|---|---|
-| CPU → Ruby | [connectCpuPorts](../../../src/mem/ruby/system/Sequencer.py#L109) | CPU 请求端口接到 Sequencer 的 `in_ports` |
-| 端口 → 请求表 | [MemResponsePort::recvTimingReq](../../../src/mem/ruby/system/RubyPort.cc#L249) | 保存响应返回路径，调用 `owner.makeRequest(pkt)` |
-| 请求表 → L1 | [issueRequest](../../../src/mem/ruby/system/Sequencer.cc#L1090) | 构造 RubyRequest，放入该 L1 的 mandatoryQueue |
-| L1 → 网络 | [sendGetS](../../../src/learning_gem5/part3/MSI-cache.sm) | 若读未命中，构造 RequestMsg，指定目录为目的地 |
-| 网络 → 目录 | [request_in](../../../src/learning_gem5/part3/MSI-dir.sm#L243) | 读取队首，按目录状态选择内存或旧持有者 |
-| L1 → CPU | [readCallback](../../../src/mem/ruby/system/Sequencer.cc#L598) | 从缓存行中取出所需字节，沿原端口返回响应 |
+| [System](../../../src/sim/system.hh) | 描述被模拟系统的全局属性，包括物理地址范围、缓存行大小和内存访问模式 | 为处理器、内存及设备提供共同的系统上下文 |
+| CPU | 执行指令，发出取指、读写和地址翻译相关的访存请求 | 通过端口连接缓存层次，接收数据或操作完成响应 |
+| I/O 设备与 DMA | 设备提供外设功能。支持直接内存访问（DMA）的设备可以自行发起访存 | CPU 可通过设备寄存器控制设备。DMA 的连接位置和一致性要求由平台配置决定 |
+| I/O 互连与桥接 | 按地址范围转发设备访问，衔接不同的端口和总线 | 连接处理器侧与设备侧。具体平台可以与内存互连共用部分通路 |
+| [Classic](../../../src/mem/cache/) | 用缓存对象和互连建立缓存层次，常用一致性交叉开关传递探测请求 | 缓存处理命中、未命中、替换及一致性探测 |
+| [Ruby](../../../src/mem/ruby/) | 用协议状态机描述缓存权限和数据如何在多个参与者之间转移 | 控制器通过消息网络协作，由内存侧端点连接主存 |
+| [内存控制器](../../../src/mem/mem_ctrl.hh)与存储介质 | 控制器排队并调度读写，介质模型描述存储组织和访问时序 | 接收内存侧请求，返回数据或完成响应。简化模型也可以将这些职责合并 |
 
-RubySequencer 继承 RubyPort 的端口逻辑。图中 CPU 和 Sequencer 之间的一条边包含收请求与回响应两个方向。若 L1 在 S 或 M 命中，控制器可直接回调，跳过目录和网络。
+### Classic 和 Ruby 有什么区别？
 
-## 同一条 Load，为什么有时看不到网络消息？
+两者都能模拟多核缓存一致性。**关键区别在于一致性规则写在哪里，以及一次权限变化在仿真中怎样展开。**
 
-设 A 连续读 X 两次，第二次在第一次完成后发出，中间没有失效或替换。沿路径找两次访问的分叉点：
-
-| 观察位置 | 第一次读，A 为 I，目录为 I | 第二次读，A 为 S |
+| 对比项 | Classic（常见的一致性缓存层次） | Ruby（以本章的教学 MSI 为例） |
 |---|---|---|
-| Sequencer | 登记 Packet，发 RubyRequest | 同样登记并发 RubyRequest |
-| L1 的 mandatory_in | 触发 Load，分配缓存项和 TBE | 触发 Load，已有可读副本 |
-| 网络和目录 | GetS 到目录，目录读内存并回 Data | 无需访问目录 |
-| L1 回调 | 数据到达后执行 externalLoadHit | 在本次转换中执行 loadHit |
+| CPU 请求入口 | CPU 通过端口把 `Packet` 发给缓存 | `RubyPort` 接收 `Packet`，由 `Sequencer` 将请求交给缓存控制器 |
+| 一致性规则 | C++ 缓存代码根据缓存块的可读、可写、脏等标志和未完成请求处理访问与探测 | SLICC 显式定义稳定态、瞬态、事件和动作，例如收到失效确认后如何改变状态 |
+| 如何找到其他副本 | `CoherentXBar` 向相关端口发起探测，可用 `SnoopFilter` 缩小探测范围 | 目录记录共享者和拥有者，按协议向相应控制器发送消息 |
+| 如何分析等待时间 | 关注缓存访问延迟、未命中状态寄存器（MSHR）占用、交叉开关争用和探测延迟 | 可逐条跟踪协议消息在 `MessageBuffer` 和网络中的等待，以及控制器等待数据或确认的时间 |
 
-两个动作最终都调用 `readCallback`。若日志里有 Load 和完成回调，却没有 GetS，先看 Load 的起始状态。若连第二个 Load 都没有，检查第二笔是否在首笔回调前已被 [Sequencer 合并处理](04_sequencer.md)。
+**同一个例子：两个核都缓存了地址 A 所在的行，核 0 现在要写 A。** 假设两份副本都只读，且没有其他并发请求。核 0 已有数据，仍需取得写权限。
 
-## 哪些操作跨越了仿真时间
+- **Classic** 中，核 0 的 [Cache](../../../src/mem/cache/cache.cc) 对普通写可发出 `UpgradeReq`。[CoherentXBar](../../../src/mem/coherent_xbar.cc) 转发探测，核 1 的缓存通过 `handleSnoop` 将副本置为无效。升级完成后，核 0 获得写权限并完成写入。
+- **Ruby 教学 MSI** 中，核 0 的 [缓存控制器](../../../src/learning_gem5/part3/MSI-cache.sm) 从 `S` 进入 `SM_AD`，发送 `GetM`。目录向核 1 发出 `Inv`，核 1 使副本失效并直接向核 0 回复 `InvAck`。如果目录数据先到，核 0 进入 `SM_A` 等待最后一个确认，收到后才进入 `M` 并完成写入。
+
+**怎么选？** 如果实验主要比较缓存容量、相联度或访问延迟，通常从 Classic 入手更直接。如果要研究失效确认的到达顺序、修改协议状态转换或分析片上网络拥塞，Ruby 更适合。本章选择 Ruby，是为了跟踪上例中每条消息如何触发状态变化。目录和上述状态名属于这里选用的 MSI 协议，其他 Ruby 协议可以采用不同的组织方式。
+
+### 配置和仿真时间由谁管理？
+
+上图展示被模拟的硬件关系。阅读 gem5 代码还会遇到以下仿真机制，它们作用于整张图。
+
+- **Python 配置与 SimObject** 决定创建哪些对象、各有多少个、参数如何设置以及端口怎样连接。实例化时，gem5 根据配置建立对应的 C++ 仿真对象。
+- **[Port](../../../src/mem/port.hh) 与 [Packet](../../../src/mem/packet.hh)** 分别描述通信接口和经过接口的访存事务。Packet 携带命令、地址、长度及相关数据。timing 接口允许接收方暂时拒绝请求，稍后通知发送方重试。
+- **时钟域与[事件队列](../../../src/sim/eventq.hh)** 决定组件何时运行。全局仿真时间以 tick 表示，各组件根据自己的时钟周期安排事件。图上的一条箭头可以跨越多个周期。
+
+## 2. 展开 Ruby：哪些组件相互通信？
+
+下图展示目录式 Ruby 系统的常见组织。每个框表示一类组件，可以有多个实例。实线表示请求、响应或协议消息通路，虚线表示回调或本地状态访问。外框表示 RubySystem 的管理范围。
 
 ```mermaid
-sequenceDiagram
-    participant P as CPU 端口
-    participant S as Sequencer
-    participant Q as MessageBuffer
-    participant E as gem5 事件队列
-    participant L as L1 控制器
-    P->>S: recvTimingReq → makeRequest
-    S->>Q: enqueue
-    Q->>E: Consumer 预约唤醒
-    S-->>P: 已接收
-    E->>L: wakeup
-    L->>Q: isReady 和 peek
-    Note over L: 命中即可处理，未命中需等响应
-    L->>S: readCallback
-    S-->>P: 返回读结果
+flowchart TB
+    CPU["CPU 侧端口"]
+    DMA["DMA 设备（可选）"]
+    subgraph RS["RubySystem · 全局参数与组件管理"]
+        SEQ["RubyPort / RubySequencer"]
+        MQ["mandatoryQueue · 本地请求队列"]
+        L1["靠近 CPU 的缓存控制器（通常为 L1）"]
+        LC["CacheMemory · 缓存项与数据"]
+        LT["TBEs · 未完成事务"]
+        DA["DMASequencer 与 DMA 控制器（可选）"]
+        NET["Ruby 消息网络 · SimpleNetwork 或 Garnet"]
+        L2["其他缓存层级及其控制器（L2、L3 等，可选）"]
+        DIR["目录控制器"]
+        DM["DirectoryMemory · 目录项"]
+        MEMQ["内存侧请求与响应队列"]
+        SEQ -->|RubyRequest| MQ
+        MQ --> L1
+        L1 -.->|完成回调| SEQ
+        L1 -.-> LC
+        L1 -.-> LT
+        L1 <-->|MessageBuffer| NET
+        DA <-->|MessageBuffer| NET
+        NET <-->|MessageBuffer| L2
+        NET <-->|MessageBuffer| DIR
+        DIR -.-> DM
+        DIR <--> MEMQ
+    end
+    CPU <-->|Packet| SEQ
+    DMA <--> DA
+    MEMQ <-->|内存端口| MEM["主存系统"]
 ```
 
-`recvTimingReq` 返回成功只表示 Ruby 接手了请求。`enqueue` 设置消息最早就绪时间，消费者在时钟边界获得处理机会。测量 CPU 看到的延迟还要覆盖回调和响应端口调度。
+**控制器决定做什么，存储结构保存做决定所需的信息，队列和网络负责传递消息。** 图中把缓存控制器的本地结构单独画出，是为了区分这些职责。其他缓存层级也可以拥有自己的缓存项和事务表。具体协议决定各层之间的请求顺序、目录信息存放位置以及哪些控制器直接访问内存。
 
-## 对照配置检查三类连接
+### 2.1 RubySystem 与请求入口
 
-- **本地队列**。mandatoryQueue 连接 Sequencer 与本核 L1。它不占用虚拟网络。
-- **网络队列**。每个控制器通过 SimpleExtLink 接入独立 Switch，交换节点之间用有向 SimpleIntLink 全互连。L1 之间传送 Data 或 InvAck 也会使用这些链路。
-- **内存端口**。目录的 `memory` 接到内存控制器。`requestToMemory` 和 `responseFromMemory` 在目录侧衔接协议与内存。系统加载程序时使用的 `system_port` 另接 RubyPortProxy。
+| 组件 | 负责什么 | 需要区分的概念 |
+|---|---|---|
+| [RubySystem](../../../src/mem/ruby/system/RubySystem.py) | 管理 Ruby 的全局信息，包括块大小、虚拟网络数量和 Sequencer 数量 | 控制器分别执行状态转换，消息通过网络传递，无需逐条交给 RubySystem 裁决 |
+| [RubyPort](../../../src/mem/ruby/system/RubyPort.cc) | 提供面向 gem5 端口的通用接口，接收 Packet、保存响应返回路径、处理重试 | 端口接受请求表示 Ruby 已接手，请求仍可能等待数据或权限 |
+| [RubySequencer](04_sequencer.md) | 继承 RubyPort 的端口能力，将 CPU 请求转为 Ruby 内部请求，跟踪未完成的 Packet，并在回调时处理数据和返回响应 | 按块地址组织请求，同时保留各笔操作的字节范围和访问类型 |
+| mandatoryQueue | 将 Sequencer 产生的 RubyRequest 交给本地缓存控制器 | 属于本地 MessageBuffer，消息就绪后由控制器读取，不占用控制器之间的网络 |
+| DMASequencer 与 DMA 控制器 | 将设备访存接入 Ruby，并按协议参与一致性交互 | 仅在配置需要且协议支持时创建。设备端的请求粒度和缓存行为可与 CPU 不同 |
 
-下一章用 [SLICC](03_slicc.md) 找到决定消息去向的状态转换。
+### 2.2 缓存控制器与本地状态
+
+缓存控制器读取输入消息，结合块地址对应的状态选择动作。动作可以更新权限、读写数据、发送新消息，或者通过回调通知 Sequencer 请求已经完成。
+
+| 结构 | 保存什么 | 为什么需要它 |
+|---|---|---|
+| [CacheMemory](../../../src/mem/ruby/structures/CacheMemory.hh) | 按组、路组织缓存项，维护查找和替换所需的信息 | 决定本地能否找到某行、是否有空位以及需要替换哪一行 |
+| 缓存项 Entry | 协议定义的单行信息，通常包含状态和数据块 DataBlock | 同一行的数据可能已在本地，但当前权限只允许读。控制器还需查状态才能决定能否写 |
+| [事务表 TBETable](../../../src/mem/ruby/structures/TBETable.hh) 与表项 TBE | 记录正在进行的协议事务，可包含瞬态、待收确认数和临时数据 | 消息分多次到达，控制器要在两次唤醒之间保留进度。哪些事务分配 TBE 由协议决定 |
+| 其他缓存层级 | 可由多个控制器和存储分区组成，保存更大范围的数据或一致性信息 | 协议和配置共同决定层数、共享范围、地址映射以及各层承担的职责 |
+
+**Sequencer 请求表和 TBE 为什么同时存在？** 前者回答“还有哪些 CPU 操作需要返回结果”，后者回答“这条缓存行的协议事务还缺什么条件”。多笔操作可以等待同一行的同一次取数，两个表的条目数因此可以不同。
+
+### 2.3 消息队列与互连网络
+
+```mermaid
+flowchart LR
+    S["发送控制器"] --> O["输出 MessageBuffer"]
+    O --> N["网络 · 路由与传输"]
+    N --> I["输入 MessageBuffer"]
+    I --> R["接收控制器"]
+```
+
+- **[MessageBuffer](05_message_buffer.md)** 保存等待处理的消息，记录最早就绪时间，并安排消费者唤醒。消息已经在队列里、已经就绪、已经被控制器处理，是三个不同的时间点。
+- **虚拟网络（VNet）** 对不同用途的消息进行逻辑分组。协议可以将请求、转发、响应分开，使解除等待所需的响应有独立的接收通道。分组数量和用途由协议定义。
+- **拓扑与路由** 分别决定哪些节点之间有链路、消息经哪些链路到达目的地。控制器依据协议指定目的地，网络负责传送。
+- **[SimpleNetwork](../../../src/mem/ruby/network/simple/) 与 [Garnet](../part5/README.md)** 提供不同粒度的传输模型。前者通过交换节点、链路和缓冲区模拟消息传输，后者进一步模拟 flit、虚拟通道、交换仲裁和 credit 流控。
+
+队列也用于本地通信和内存侧通信。判断一条消息是否经过网络，要看队列两端接到了哪里。
+
+### 2.4 目录和主存的分工
+
+| 组件 | 核心问题 | 主要职责 |
+|---|---|---|
+| [目录控制器](07_directory_controller.md) | 谁能提供最新数据？授予权限前还要通知谁？ | 根据目录状态选择数据来源，协调转发、失效、写回和权限变更 |
+| [DirectoryMemory](../../../src/mem/ruby/structures/DirectoryMemory.hh) | 某个块地址对应哪些一致性记录？ | 保存协议定义的目录项，常见字段包括状态、共享者集合和独占持有者 |
+| 内存侧队列与端口 | 怎样把协议动作交给主存系统？ | 请求队列暂存读写操作，内存端口连接外部内存系统，响应队列把返回结果交给协议控制器 |
+| 主存系统 | 何时能完成实际的内存访问？ | 根据内存模型处理排队、读写与时序，向请求端返回结果 |
+
+在写回式缓存中，最新数据可能只存在于某个缓存内，主存副本仍是旧值。因此目录控制器需要先判断数据来源。内存控制器负责调度已经交给主存的读写，两者的职责在这里分开。
+
+## 3. 阅读源码时，先看哪一层？
+
+| 想弄清的问题 | 优先查看 |
+|---|---|
+| 系统创建了哪些组件，各有几个，端口接到哪里？ | Python 层次配置与运行目录的 `config.ini`，重点看对象路径、端口对端和时钟域 |
+| CPU 请求如何进入 Ruby，又怎样返回？ | [RubyPort.cc](../../../src/mem/ruby/system/RubyPort.cc) 和 [Sequencer.cc](../../../src/mem/ruby/system/Sequencer.cc) |
+| 哪个控制器可以授予权限、发送消息或结束事务？ | [协议定义](../../../src/mem/ruby/protocol/)中的状态、输入端口、转换和动作 |
+| 数据、权限和未完成进度分别放在哪里？ | 协议定义的 Entry、TBE 与 [Ruby 存储结构](../../../src/mem/ruby/structures/) |
+| 消息为什么还没有被接收端处理？ | [MessageBuffer.cc](../../../src/mem/ruby/network/MessageBuffer.cc)、[网络实现](../../../src/mem/ruby/network/)和接收控制器的输入端口 |
+
+下一章进入 [SLICC](03_slicc.md)，把图中的控制器拆成输入端口、事件、状态转换和动作。
