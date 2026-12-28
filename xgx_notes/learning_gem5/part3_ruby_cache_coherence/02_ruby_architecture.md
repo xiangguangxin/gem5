@@ -88,9 +88,13 @@ flowchart TB
 
 [RubySystem](../../../src/mem/ruby/system/RubySystem.py) 管理块大小、虚拟网络数量和 Sequencer 数量等全局配置。每个控制器独立执行自己的协议状态机，无需把每条消息交给 `RubySystem` 处理。
 
+<a id="msi-l1"></a>
+
 ### 教学版 MSI 保留了图中的哪些组件？
 
-以 [msi_caches.py](../../../configs/learning_gem5/part3/msi_caches.py) 配置两个 CPU 为例。每核的取指和数据请求共用一个 Sequencer 和一个 L1 控制器。两核通过 SimpleNetwork 连接同一个目录，配置中没有 L2、L3 或 DMA 控制器。图中省略系统端口代理和网络内部的交换节点。
+以 [msi_caches.py](../../../configs/learning_gem5/part3/msi_caches.py) 配置两个 CPU 为例。与 [Part 1 中分开的 L1I 和 L1D](../part1/cache.md#split-l1) 不同，这里**每个核心各有一个统一 L1**。同一核心的取指和数据请求通过[同一个 Sequencer](../../../configs/learning_gem5/part3/msi_caches.py#L111) 进入 L1 控制器，其中取指 `IFETCH` 和普通读 `LD` 都会触发 [Load 事件](../../../src/learning_gem5/part3/MSI-cache.sm#L432)。
+
+两核通过 SimpleNetwork 连接同一个目录，配置中没有 L2、L3 或 DMA 控制器。图中省略系统端口代理和网络内部的交换节点。
 
 ```mermaid
 flowchart TB
