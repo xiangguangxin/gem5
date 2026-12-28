@@ -133,7 +133,11 @@ flowchart TB
 - [RubyPort](../../../src/mem/ruby/system/RubyPort.cc) 负责与 CPU 通信。它接收 Packet，记住响应应当返回哪个端口，并在请求暂时无法接收时处理重试。
 - [Sequencer](04_sequencer.md) 负责跟踪尚未完成的 CPU 操作。它按缓存行地址登记请求，同时保留每笔操作的原始 Packet，以便完成时找到具体的字节范围和访问类型。
 
-需要交给 L1 的操作会被封装成 `RubyRequest`，进入 `mandatoryQueue`。这是一个本地 MessageBuffer，连接同一核心的 Sequencer 和 L1 控制器。L1 取走队首消息后，Sequencer 仍保留尚未完成的 CPU 请求。
+从数据结构看，C++ 的 [Sequencer 类](../../../src/mem/ruby/system/Sequencer.hh#L85) 继承 `RubyPort`，内部用 `std::unordered_map<Addr, std::list<SequencerRequest>> m_RequestTable` 跟踪普通访存请求。键是缓存行地址，值是等待该行的一组请求。每个 [SequencerRequest](../../../src/mem/ruby/system/Sequencer.hh#L63) 保存原始 `Packet`、请求类型和发起周期；`m_outstanding_count` 记录尚未完成的请求总数。
+
+沿一次读请求看，Sequencer 接收 CPU 的 Packet，记下原始地址和长度，再构造 `RubyRequest` 放入 `mandatoryQueue`。这个队列是连接 Sequencer 和本地 L1 控制器的 `MessageBuffer`。L1 控制器判断缓存行是否已有数据和读权限，必要时向目录发消息。它取走队首请求后，Sequencer 仍保留原始 Packet，等待控制器完成访问并回调。
+
+例如 CPU 读取 `0x1048` 开始的 4 B，L1 未命中时会取回 `0x1040` 开始的 64 B 缓存行。控制器取得整行并回调后，Sequencer 根据原始 Packet 选出行内偏移 8～11 的 4 B，通过 RubyPort 返回 CPU。**Sequencer 跟踪 CPU 请求并交付结果，L1 控制器处理缓存行的数据和权限。**
 
 ### 3.2 缓存控制器与本地状态
 
