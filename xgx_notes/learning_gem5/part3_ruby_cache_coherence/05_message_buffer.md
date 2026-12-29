@@ -1,102 +1,95 @@
-# 05 · 源码专题 · MessageBuffer 如何调度消息
+# 05 · 源码专题 · MessageBuffer：消息如何排队、就绪与被消费
 
 [目录](README.md) · [上一章 · Sequencer](04_sequencer.md) · [协议消息和虚拟网络](03_slicc.md) · [L1 控制器](06_cache_controller.md)
 
-调试一条迟迟没有完成的请求时，先区分三个时刻。消息进入缓冲区后要等到就绪时间。消费者被唤醒后要检查端口和资源。控制器取走消息后，事务可能还要等待其他响应。
+`MessageBuffer` 是 Ruby 中传递**消息指针**的缓冲区。发送方调用 `enqueue`，给消息一个最早可处理的时间；缓冲区在该时间唤醒消费者；消费者检查队首、执行协议动作，并决定何时 `dequeue`。它既用于 Sequencer 到 L1 控制器的本地 `mandatoryQueue`，也用于控制器和 Ruby 网络之间的收发队列。
 
-## 从 CPU 请求到控制器唤醒
+先区分三种“等待”：消息尚未到就绪时间，消息已就绪但协议条件暂不允许处理，消息已出队而整个缓存一致性事务尚未完成。`MessageBuffer` 主要管理前两者涉及的排队与唤醒；事务进度由控制器状态、TBE 等结构记录。
 
-```mermaid
-flowchart TD
-    P["CPU Packet"] --> S["Sequencer · issueRequest"]
-    S -->|RubyRequest| B["mandatoryQueue · enqueue"]
-    B --> H["消息堆 · 记录就绪时间"]
-    B --> E["Consumer · scheduleEventAbsolute"]
-    E --> W["时钟边界 · wakeup"]
-    W --> I["mandatory_in · isReady / peek"]
-    H --> I
-    I --> T["trigger · 选择状态转换"]
-    T -->|可处理| D["执行动作，按规则出队"]
-    T -->|stall| R["保留队首，等待后续事件"]
+## 一条消息的完整路径
+
+以教学 MSI 的 CPU 请求为例。`mandatoryQueue` 保存的是 `RubyRequest`，不是 `SequencerRequest`；后者保存在 Sequencer 的请求表中，用于跟踪等待回复的 CPU 请求。
+
+```text
+CPU Packet
+  └─ Sequencer：记录未完成请求，构造 RubyRequest
+       └─ mandatoryQueue.enqueue(RubyRequest, 当前 Tick, 延迟, ...)
+            ├─ 计算 arrival_time，放入 m_prio_heap
+            └─ 通知 Consumer：scheduleEventAbsolute(arrival_time)
+                 └─ 对齐 L1 控制器时钟边沿，安排 wakeup 事件
+                      └─ mandatory_in.isReady(clockEdge())
+                           └─ peek 读取队首 → trigger 协议转换
+                                └─ 可处理时执行动作，popMandatoryQueue 调用 dequeue
 ```
 
-`Message` 保存公共时间信息，`MsgPtr` 是消息的共享指针。`MessageBuffer` 保存指针并管理顺序和容量。`Consumer` 负责预约唤醒。SLICC 生成的控制器为输入队列设置消费者，网络也会消费控制器的输出队列。
+1. **入队。** `enqueue` 计算消息最早可出队的 `arrival_time`。普通情况下是 `current_time + delta`；开启随机化时按随机分支计算。这里 `delta` 的单位是 Tick，SLICC 的 `enqueue(..., 1)` 则先把一个控制器周期换算为 Tick。
+2. **排队与预约。** 缓冲区把 `MsgPtr` 放进 `m_prio_heap`，再调用 `m_consumer->scheduleEventAbsolute(arrival_time)`。消费者把时间向上对齐到自己的时钟边沿，在 gem5 EventQueue 安排事件；到时调用控制器的 `wakeup()`。
+3. **检查与读取。** `isReady(t)` 要求正常队列非空、队首就绪时间不晚于 `t`，且该周期未用尽出队速率。`peek()` 只读队首，不移除消息。
+4. **协议处理。** 教学 MSI 的 `mandatory_in` 根据 `RubyRequest.Type` 触发 Load、Store 等转换。转换中的 `popMandatoryQueue` 才调用 `dequeue(clockEdge())`。出队只说明本次输入处理完毕；CPU 请求可能还在等待数据或权限。
 
-### 实际读写的数据在哪里
+例如在 Tick 100 入队、延迟 20 Tick，消息最早在 Tick 120 可处理。如果 L1 控制器的下一个时钟边沿晚于 120，实际 `wakeup()` 会更晚。`arrival_time` 不是事务完成时间，也不保证控制器一定在这次唤醒中弹出消息。
 
-`RubyRequest` 记录物理地址、块地址、访问类型、大小以及关联的 `Packet`。`GetS` 和 `GetM` 用 `RequestMsg` 表达整行的权限请求。返回的 `ResponseMsg` 可以携带整行数据。普通 CPU 访问只读写行内对应的字节。
+## 内部数据结构：消息究竟放在哪里
 
-| 操作 | 请求提交时 | 控制器具备完成条件后 |
+`Message` 是消息基类，包含就绪时间和队内序号等信息；`MsgPtr` 是 `std::shared_ptr<Message>`。`MessageBuffer` 存的是这些指针，不会把 `RubyRequest` 转成另一种队列节点类型。
+
+| 成员 | C++ 类型 | 用途 |
 |---|---|---|
-| 读 / 取指 | 已知地址、大小和类型，但尚未取得读结果；RubyRequest 关联用于该访问的 Packet | 控制器调用 readCallback 并提供缓存 DataBlk，Sequencer 取出行内相应字节填入 Packet，再回应 CPU |
-| 普通写 | 原始写 Packet 已携带待写数据，RubyRequest 记录访问并关联 Packet | 控制器取得写权限后调用 writeCallback，Sequencer 将 Packet 中的待写字节更新到缓存 DataBlock，再完成响应 |
+| `m_prio_heap` | `std::vector<MsgPtr>` | 正常等待处理的消息。以堆操作维护队首；先比较最早就绪时间，相同时间再比较队内序号。`peek`、`dequeue` 和 `isReady` 都针对这里。 |
+| `m_stall_msg_map` | `std::map<Addr, std::list<MsgPtr>>` | 从正常堆移出、按地址阻塞的消息。显式调用 `reanalyzeMessages` 或 `reanalyzeAllMessages` 后才重新进入堆。 |
+| `m_deferred_msg_map` | `std::unordered_map<Addr, std::vector<MsgPtr>>` | 暂缓**入队**的消息。调用 `enqueueDeferredMessages` 才真正执行 `enqueue`。 |
+| `m_consumer` | `Consumer*` | 接收唤醒通知的控制器或网络组件；消息不存放在这里。 |
+| `m_max_size`、`m_stall_map_size` | 容量和计数 | 有限容量时，正常堆与阻塞表中的消息一起占槽；暂缓入队的消息尚未占正式队列槽位。 |
+| `m_last_arrival_time`、`m_msg_counter` | 时间和序号 | 用于有序检查、同时间消息排序；其他计数成员记录每周期入队、出队和容量可见性。 |
 
-可在 `Sequencer::hitCallback` 中核对字节偏移和长度。功能访问（functional）还可能检查在途消息。本协议的 `RequestMsg::functionalRead` 返回 false，`ResponseMsg` 仅在类型为 Data 时尝试读取。两类消息的功能写都调用 `testAndWrite`。
+```text
+deferEnqueueingMessage ──→ m_deferred_msg_map[地址]
+                               │ enqueueDeferredMessages
+                               ▼
+enqueue ─────────────────→ m_prio_heap ──→ peek / dequeue
+                               │  ▲
+                  stallMessage │  │ reanalyzeMessages
+                               ▼  │
+                         m_stall_msg_map[地址]
+```
 
-## 入队时间如何变成处理机会
+`std::vector` 在这里被当作**优先堆**使用，并非按插入顺序遍历的普通数组。队首是最早可处理的消息。`isEmpty()` 只检查这个堆，不能据此断言另外两张表也为空。
 
-SLICC 的 `enqueue(request_out, RequestMsg, 1)` 表示一个控制器周期。代码生成器通过 `cyclesToTicks` 换算成 Tick。普通路径按 `current_time + delta` 计算最早就绪时间。启用随机化后，需查看实际的到达时间计算分支。
+## 时间、顺序和容量
 
-1. `enqueue` 调用 `setLastEnqueueTime(arrival_time)`，给消息分配队内序号，放入 `m_prio_heap`。
-2. `scheduleEventAbsolute` 把唤醒时间向上对齐到消费者的时钟边界，加入 `m_wakeup_ticks`。如果新时间更早，消费者会重新安排事件。
-3. `processCurrentEvent` 移除本次唤醒时间，调用 `wakeup`，再调度下一次唤醒。
-
-例如，消息在 Tick 100 入队，延迟为 20 Tick。Tick 110 时队列已有消息，但队首尚未就绪。Tick 120 时若达到出队速率上限，消费者仍需等待。
-
-## 查看与移除消息
-
-| 接口 | 调试时的含义 |
+| 配置或接口 | 实际含义 |
 |---|---|
-| `isEmpty()` | 只检查正常堆，阻塞表和延迟入队表可能仍有消息 |
-| `readyTime()` | 队首最早就绪时间，空队列返回 MaxTick |
-| `isReady(t)` | 同时检查队首、时间和出队速率限制 |
-| `peek() / peekMsgPtr()` | 查看队首，保留消息 |
-| `dequeue(t)` | 移除就绪消息，更新统计，执行出队回调，返回累计延迟 |
+| `ordered=True` | 要求后入队消息的就绪时间不早于前一条；违反约束通常触发 FIFO 顺序错误。相同时间再按队内序号排序。它只约束**单个缓冲区**。 |
+| `randomization` | 可插入随机延迟。随机分支可能忽略传入的 `delta`；有序队列仍按自己的到达时间顺序安排消息。 |
+| `buffer_size=0` | 无限容量；正值是有限槽数。发送方可用 `areNSlotsAvailable(n, t)` 检查是否能放入 `n` 条消息。 |
+| `max_dequeue_rate=0` | 不设每周期出队上限；正值限制同一周期的出队数。达到上限且队首已就绪时，`isReady` 会安排下一周期再唤醒。 |
+| `readyTime()` | 返回正常堆队首的就绪 Tick；堆为空时返回 `MaxTick`。 |
 
-`m_prio_heap` 先按最早就绪时间排序，同一时间再按队内序号排序。普通路径下，`ordered=True` 要求新消息的到达时间不早于前一条。违反约束会触发 FIFO 顺序错误。不同缓冲区各自排序，因此 Data 和 InvAck 仍可能乱序到达。
+有限容量不能只用当前 `m_prio_heap.size()` 推断：阻塞表也占槽，本周期 `enqueue` 立即占用容量，`dequeue` 释放的容量要到下一周期才对容量检查可见。判断能否发送时应使用 `areNSlotsAvailable`。
 
-## 背压与阻塞恢复
+`recycle(t, latency)` 把当前队首留在正常堆，改为未来就绪并重新排堆；`stallMessage(addr, t)` 把队首移入按地址索引的阻塞表，**不会自动安排恢复事件**，控制器需要显式 `reanalyze`。`deferEnqueueingMessage` 甚至还没正式入队；若调用方不再执行 `enqueueDeferredMessages`，消费者就看不到消息。
 
-发送方通过 `areNSlotsAvailable(n, t)` 检查容量。`m_max_size == 0` 表示不限容量。有限容量下，正常堆和阻塞表都占用槽位。新入队立即占用空间，同一周期释放的槽位可能下一周期才对发送方可见。只看 `getSize` 容易高估可用空间。
+## 在教学 MSI 中怎么用
 
-| 情况 | 消息在哪里 | 如何再次处理 |
-|---|---|---|
-| 协议 action 中的 stall | 在教学 MSI 的相应路径中不弹出当前输入消息 | 等其他输入事件或资源变化带来后续处理机会 |
-| recycle(current_time, latency) | 仍在正常堆里，更新就绪时间并重新排堆 | 安排未来唤醒，届时重新检查 |
-| stallMessage(addr, current_time) | 从正常堆移到 m_stall_msg_map[addr] | 接收方之后显式调用 reanalyzeMessages / reanalyzeAllMessages |
-| deferEnqueueingMessage(addr, msg) | 存在 m_deferred_msg_map，尚未正式 enqueue | 调用方必须之后调用 enqueueDeferredMessages，才进入正常队列 |
+Python 配置创建队列，SLICC 声明端口和消息类型，生成的 C++ 控制器把输入队列的 Consumer 设为自己。读这三处即可把配置、协议和运行时行为连起来。
 
-教学 MSI 的 `stall` 可直接从转换规则中识别。其余三项是 MessageBuffer 提供的通用机制。`stallMessage` 调用 `dequeue(current_time, false)` 时仍可能触发出队回调。排查时要继续查阻塞表和恢复调用点。
-
-## 队首一直不动，控制器怎么继续工作？
-
-设 A 已发 GetM，处于 `IM_AD`。目录随后把 B 的 GetM 转给 A，转发比 A 等待的 Data 更早到达。对照 [L1 转换](../../../src/learning_gem5/part3/MSI-cache.sm#L739) 逐步观察两个输入队列。
-
-| 处理机会 | forward_in 队首 | response_in 队首 | A 的动作 |
-|---|---|---|---|
-| 转发先到 | FwdGetM | 空 | 暂停转发，消息留在原队列 |
-| 目录数据就绪 | 仍是 FwdGetM | Data，无待收确认 | 先处理响应，完成自己的写，进入 M |
-| 再次扫描 | 仍是 FwdGetM | 空 | 把更新后的数据给 B，弹出转发，进入 I |
-
-表中每行表示一次处理机会，多次扫描可以发生在同一周期。若把两类消息塞进只能查看队首的同一个 FIFO，后面的 Data 就可能被前面的转发挡住，而转发恰好又要等 Data。分开队列让解除等待的消息有机会先被处理。
-
-## 源码索引
-
-
-| 文件 | 重点看什么 |
+| 队列 | 连接与用法 |
 |---|---|
-| [Message.hh](../../../src/mem/ruby/slicc_interface/Message.hh) | Message 基类、MsgPtr、时间字段、消息比较运算符 |
-| [RubyRequest.hh](../../../src/mem/ruby/slicc_interface/RubyRequest.hh) | CPU 本地访存请求的地址、类型、大小和关联 Packet |
-| [MSI-msg.sm](../../../src/learning_gem5/part3/MSI-msg.sm) | RequestMsg / ResponseMsg 的协议字段及 functional 方法 |
-| [MessageBuffer.py](../../../src/mem/ruby/network/MessageBuffer.py) | ordered、buffer_size、randomization、max_dequeue_rate 等配置参数 |
-| [MessageBuffer.hh](../../../src/mem/ruby/network/MessageBuffer.hh) | 公开接口、正常消息堆、阻塞表和延迟入队表 |
-| [MessageBuffer.cc](../../../src/mem/ruby/network/MessageBuffer.cc) | enqueue、isReady、dequeue、容量检查和阻塞恢复的实际逻辑 |
-| [Consumer.hh](../../../src/mem/ruby/common/Consumer.hh)、[Consumer.cc](../../../src/mem/ruby/common/Consumer.cc) | EventFunctionWrapper、时钟对齐、schedule / reschedule 与 wakeup |
-| [Sequencer.cc](../../../src/mem/ruby/system/Sequencer.cc) | issueRequest 创建 RubyRequest 并提交 mandatoryQueue |
-| [MSI-cache.sm](../../../src/learning_gem5/part3/MSI-cache.sm) | in_port 读取消息、sendGetS 等动作入队、pop 动作出队 |
-| [MSI-dir.sm](../../../src/learning_gem5/part3/MSI-dir.sm) | 对端目录如何收请求、生成响应和转发消息 |
-| [msi_caches.py](../../../configs/learning_gem5/part3/msi_caches.py) | 创建 MessageBuffer 并将协议队列接入 Ruby 网络 |
-| [EnqueueStatementAST.py](../../../src/mem/slicc/ast/EnqueueStatementAST.py) | SLICC enqueue 怎样转换为 C++ MessageBuffer 调用 |
-| [StateMachine.py](../../../src/mem/slicc/symbols/StateMachine.py) | 生成控制器、为输入队列设置 Consumer，以及生成处理逻辑 |
+| `mandatoryQueue` | Sequencer → L1 的本地队列，不经过 Ruby 网络。`issueRequest` 入队 `RubyRequest`，L1 的 `mandatory_in` 检查、读取，`popMandatoryQueue` 出队。 |
+| `requestToDir` | L1 → 网络 → 目录，请求 VNet 0。`request_out` 用 SLICC `enqueue` 发出 `RequestMsg`，网络随后消费。 |
+| `forwardFromDir` | 网络 → L1，转发 VNet 1。`forward_in` 从输入缓冲区读取转发请求。 |
+| `responseFromDirOrSibling` | 网络 → L1，响应 VNet 2。`response_in` 读取响应消息。 |
+
+VNet 是网络给消息分类的逻辑通道；每个 `MessageBuffer` 仍有自己的堆和时序。`mandatoryQueue` 是本地入口，不属于这三个网络 VNet。输出队列的消费者可以是网络组件，因此并非所有队列的 `wakeup()` 都落在 L1 控制器上。
+
+教学 MSI 的 `peek(..., block_on="LineAddress")` 和转换规则中的 `stall` 要结合生成代码理解。协议 `stall` 可能使输入消息保留在当前队列；不能仅看到 `stall` 就断定调用了 `MessageBuffer::stallMessage`。排查请求卡住时，先看消息在哪个队列、是否就绪，再看控制器状态和动作是否允许出队。
+
+## 源码阅读顺序
+
+1. [MessageBuffer.hh](../../../src/mem/ruby/network/MessageBuffer.hh)、[MessageBuffer.cc](../../../src/mem/ruby/network/MessageBuffer.cc)：成员，以及入队、就绪、出队、容量和阻塞恢复。
+2. [Message.hh](../../../src/mem/ruby/slicc_interface/Message.hh)、[MessageBuffer.py](../../../src/mem/ruby/network/MessageBuffer.py)：消息比较规则和配置参数。
+3. [Consumer.cc](../../../src/mem/ruby/common/Consumer.cc)：时钟对齐、事件安排和 `wakeup()`。
+4. [msi_caches.py](../../../configs/learning_gem5/part3/msi_caches.py)、[Sequencer.cc](../../../src/mem/ruby/system/Sequencer.cc)、[MSI-cache.sm](../../../src/learning_gem5/part3/MSI-cache.sm)：创建队列、请求入队、端口检查和出队。
+5. [StateMachine.py](../../../src/mem/slicc/symbols/StateMachine.py)、[EnqueueStatementAST.py](../../../src/mem/slicc/ast/EnqueueStatementAST.py)：SLICC 生成 Consumer 连接和 `enqueue` 调用。
 
 下一章跟踪 [L1 如何取得写权限](06_cache_controller.md)。

@@ -160,11 +160,16 @@ RubySystem
 
 缓存控制器读取输入消息，结合块地址对应的状态选择动作。动作可以更新权限、读写数据、发送新消息，或者通过回调通知 Sequencer 请求已经完成。
 
-| 结构 | 保存什么 | 为什么需要它 |
-|---|---|---|
-| [CacheMemory](../../../src/mem/ruby/structures/CacheMemory.hh) | 按组、路组织缓存项，维护查找和替换所需的信息 | 决定本地能否找到某行、是否有空位以及需要替换哪一行 |
-| 缓存项 Entry | 协议定义的单行信息，通常包含状态和数据块 DataBlock | 同一行的数据可能已在本地，但当前权限只允许读。控制器还需查状态才能决定能否写 |
-| [事务表 TBETable](../../../src/mem/ruby/structures/TBETable.hh) 与表项 TBE | 记录正在进行的协议事务，可包含瞬态、待收确认数和临时数据 | 消息分多次到达，控制器要在两次唤醒之间保留进度。哪些事务分配 TBE 由协议决定 |
+下表针对教学版 MSI。控制器行列出协议定义中的关键操作；存储结构行列出实际字段和查询、分配接口。SLICC 的 `action(...)` 是协议动作，由生成的控制器在状态转换中执行。
+
+| 组件或结构 | 核心数据 | 核心方法或协议动作 | 在本例中的作用 |
+|---|---|---|---|
+| [L1 缓存控制器](../../../src/learning_gem5/part3/MSI-cache.sm) | `cacheMemory`、`TBEs`，以及连接 Sequencer 和网络的队列 | `getState()`、`setState()`；`sendGetS`、`sendGetM`、`popMandatoryQueue` | 根据本地状态处理 Load、Store 和收到的协议消息 |
+| [CacheMemory](../../../src/mem/ruby/structures/CacheMemory.hh) | 按组、路保存的缓存项及替换信息 | `lookup()`、`cacheAvail()`、`cacheProbe()`、`allocate()` | 查找缓存行，判断能否分配新行或需要替换哪一行 |
+| [L1 缓存项 Entry](../../../src/learning_gem5/part3/MSI-cache.sm#L155) | `CacheState`、`DataBlk` | 由控制器通过 `getState()`、`setState()` 读取或更新状态 | 保存一条缓存行的数据及其 MSI 状态 |
+| [事务表 TBETable 与 TBE](../../../src/mem/ruby/structures/TBETable.hh) | 按行地址索引的 TBE；每项有 `TBEState`、`DataBlk`、`AcksOutstanding` | `lookup()`、`areNSlotsAvailable()`、`allocate()`、`deallocate()` | 在数据或失效确认尚未到齐时保存事务进度 |
+| [目录控制器](../../../src/learning_gem5/part3/MSI-dir.sm) | `directory` 及网络、内存侧队列 | `getDirectoryEntry()`、`setState()`；`sendMemRead`、`sendFwdGetS`、`sendInvToSharers` | 根据目录项选择数据来源并协调权限转移 |
+| [目录项 Entry](../../../src/learning_gem5/part3/MSI-dir.sm#L129) | `DirState`、`Sharers`、`Owner` | 由 `getDirectoryEntry()` 查找或按需分配，控制器动作更新共享者和持有者 | 记录一条缓存行由谁共享、由谁独占持有 |
 
 **Sequencer 请求表和 TBE 为什么同时存在？** 前者回答“还有哪些 CPU 操作需要返回结果”，后者回答“这条缓存行的协议事务还缺什么条件”。多笔操作可以等待同一行的同一次取数，两个表的条目数因此可以不同。
 
