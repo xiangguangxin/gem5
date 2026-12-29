@@ -39,3 +39,4 @@
 | [07 · 目录控制器](07_directory_controller.md) | 选择数据来源，核对 18 条转换规则 |
 | [08 · 构建与运行](08_config_and_run.md) | 运行 RubyTester 和双核程序 |
 | [09 · ProtocolTrace 实验](09_protocol_trace.md) | 对照四组定向访问，区分等待、完成和重试 |
+| [10 · Ruby 面试复习](10_ruby_interview_review.md) | 用常见问题和两核写入案例串起架构、消息与协议状态 |
