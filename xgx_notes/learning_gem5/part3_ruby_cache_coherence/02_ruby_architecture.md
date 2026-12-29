@@ -224,6 +224,14 @@ flowchart LR
 
 注意 `PutAck` 和 `InvAck` 的路径不同。前者由目录通过转发网络发给逐出方，后者由失效方通过响应网络直接发给写请求者。`mandatoryQueue`、`requestToMemory` 和 `responseFromMemory` 都是本地队列，不占用 VNet。
 
+#### VNet 的划分在源码中怎样生效？
+
+VNet 是同一 Ruby 网络中的**逻辑通道编号**。教学版 MSI 在 [msi_caches.py](../../../configs/learning_gem5/part3/msi_caches.py#L66) 中把网络的 VNet 数量设为 3，并在上述 L1、目录队列声明中用 `virtual_network="0/1/2"` 指定各队列所属的通道。
+
+构建协议时，[SLICC 的生成逻辑](../../../src/mem/slicc/symbols/StateMachine.py#L785) 读取这个编号，生成 `setToNetQueue()` 或 `setFromNetQueue()` 调用。运行时，[Network](../../../src/mem/ruby/network/Network.cc#L211) 按节点和 VNet 编号登记收发队列。当前配置使用的 `SimpleNetwork` 在交换节点内部也按编号保存缓冲区，[PerfectSwitch](../../../src/mem/ruby/network/simple/PerfectSwitch.cc#L279) 逐个处理 VNet 并选择对应的输入、输出队列。
+
+例如，L1 发出 `GetM` 时，消息进入标为 VNet 0 的 `requestToDir`，经网络送到目录的 `requestFromCache`。这里的 0 用于选择网络中的队列和处理路径；它不表示额外创建了一张独立的物理网络。`mandatoryQueue` 只连接本地 Sequencer 与 L1，因此无需 VNet 编号。
+
 ### 4.2 端口、队列和状态机各自处理什么？
 
 同一笔访问跨过不同接口时，携带的信息也会改变。CPU 侧关心字节地址和访问长度，控制器之间关心哪一行需要什么权限。控制器收到消息后，还要根据来源和本地状态决定触发哪个事件。
