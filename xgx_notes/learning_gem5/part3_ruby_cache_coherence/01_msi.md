@@ -55,7 +55,7 @@ MSI 取名自 Modified、Shared 和 Invalid 三种稳定状态。它按缓存行
 
 先只看六条核心路径，不考虑缓存替换、自环和瞬态。观察对象始终是**同一个 L1 Cache Controller 中同一条缓存行**。
 
-![MSI 六种主要状态转换：蓝色为主动申请，红色为被动降级或失效](msi_state_transitions.svg)
+![MSI 六种主要状态转换：蓝色为主动申请，红色为被动降级或失效](images/msi/msi_state_transitions.svg)
 
 蓝色箭头为本核主动申请权限，红色箭头为其他核请求引起的被动降级或失效。箭头表示事务完成后的稳定状态，并非一次时钟内完成的原子跳转。
 
@@ -95,21 +95,7 @@ MSI 取名自 Modified、Shared 和 Invalid 三种稳定状态。它按缓存行
 
 再把主动逐出和命中自环补回去，得到下面的完整稳定状态图。
 
-```mermaid
-stateDiagram-v2
-    direction LR
-    [*] --> I
-    I --> S: 本核 Read Miss / GetS + Data
-    I --> M: 本核 Write Miss / GetM + Data + 必要 Ack
-    S --> M: 本核 Store / GetM + Data + 必要 Ack
-    M --> S: 其他核 Read / FwdGetS
-    M --> I: 其他核 Write / FwdGetM
-    S --> I: 其他核 Write / Inv
-    S --> I: 本核 Replacement / PutS + PutAck
-    M --> I: 本核 Replacement / PutM + PutAck
-    S --> S: 本核 Read Hit
-    M --> M: 本核 Read/Write Hit
-```
+![完整 MSI 稳定状态转换图](images/msi/msi_full_stable_states.svg)
 
 读图时先问本地权限是否够用。S 上读命中，M 上读写都命中，这三种情况无需联系目录。其余情况再看是谁触发了转换。
 
@@ -141,23 +127,7 @@ stateDiagram-v2
 
 A 已有 X 的值，但只有读权限。A 发出 `GetM` 后进入 `SM_AD`。目录从 S 进入 `M_m`，向内存取数，同时要求除 A 外的共享者失效。这里只有 B 需要确认。
 
-```mermaid
-sequenceDiagram
-    participant A as A · S
-    participant D as 目录 · S
-    participant B as B · S
-    participant M as 内存
-    A->>D: GetM · A 进入 SM_AD
-    D->>M: 读 X
-    D->>B: Inv · Requestor 为 A
-    par 失效路径
-        B-->>A: InvAck · B 进入 I
-    and 数据路径
-        M-->>D: MemData
-        D-->>A: Data · Acks = 1
-    end
-    Note over A: 两条路径均已完成，进入 M
-```
+![S → M 写升级与共享者失效](images/msi/msi_write_upgrade_sequence.svg)
 
 B 收到 `Inv` 后释放副本，直接向 A 发送 `InvAck`。目录收到内存数据后进入 M，给 A 的 `Data` 中带有应收确认数 `Acks = 1`。**A 要同时拿到数据并收齐确认，才能写入 1。** 这样 B 就无法再用原来的 S 副本读到 0。
 
@@ -172,19 +142,7 @@ B 收到 `Inv` 后释放副本，直接向 A 发送 `InvAck`。目录收到内�
 
 B 的旧副本已经失效，只能再发 `GetS`。这次内存中的 0 已经过期，目录必须找 A 取数。
 
-```mermaid
-sequenceDiagram
-    participant B as B · I
-    participant D as 目录 · M
-    participant A as A · M
-    participant M as 内存
-    B->>D: GetS
-    D->>A: 转发 GetS · 目录进入 S_D
-    A-->>B: Data · B 从 IS_D 进入 S
-    A-->>D: Data · A 降级为 S
-    D->>M: 写回 X · 目录进入 SS_m
-    M-->>D: MemAck · 目录进入 S
-```
+![I → S / M → S 读共享流程](images/msi/msi_read_shared_sequence.svg)
 
 B 的读完成依赖 A 发给它的数据。目录恢复共享稳定态还要等内存确认。日志中两端进入 S 的时间可以不同。
 
@@ -194,17 +152,7 @@ A 交出写权限后仍可保留读权限。发给 B 的那份数据让 B 读到
 
 回到 A 刚写完 1 的时刻。B 要独占这条行，A 必须连读权限也一起放弃。
 
-```mermaid
-sequenceDiagram
-    participant B as B · I
-    participant D as 目录 · M
-    participant A as A · M
-    B->>D: GetM · B 进入 IM_AD
-    D->>A: 转发 GetM
-    Note over D: Owner 从 A 改为 B，保持 M
-    A-->>B: Data · A 进入 I
-    Note over B: DataOwner 触发 IM_AD → M
-```
+![I → M / M → I 独占权限转移](images/msi/msi_owner_transfer_sequence.svg)
 
 对比上图，B 获得独占权限后，内存允许继续保留旧值。此路径省去了向目录发送数据和写回内存的步骤。
 
@@ -259,27 +207,7 @@ B 接收包含 1 的整行，再执行 Store，把 X 改成 2。此时 A 为 I�
 
 假设新请求访问 Y，Y 的目标组已满，替换策略选中 X。追踪日志时要同时关注 X 和 Y 两个地址。
 
-```mermaid
-sequenceDiagram
-    participant A as L1 A
-    participant D as 目录
-    participant M as 内存
-    Note over A: Y 等待空位，先逐出 X
-    alt X 为 S
-        A->>D: PutS · SI_A
-        D-->>A: PutAck
-        Note over A: 释放 X，重试 Y
-    else X 为 M 且 A 仍为 Owner
-        A->>D: PutM 携带数据 · MI_A
-        D->>M: 写回 X · MI_m
-        par L1 等逐出确认
-            D-->>A: PutAck
-            Note over A: 释放 X，重试 Y
-        and 目录等写回确认
-            M-->>D: MemAck · 目录进入 I
-        end
-    end
-```
+![Cache 主动逐出与写回](images/msi/msi_cache_eviction_sequence.svg)
 
 对照前面的被动失效，B 收到 `Inv` 时可以立即释放 S 副本并发回确认。主动逐出时，L1 要等目录的 `PutAck` 才能复用缓存项。逐出 M 行还要随 `PutM` 交出最新数据，目录负责等内存的 `MemAck`。
 
@@ -309,24 +237,7 @@ PutS 删除的是 A 的共享记录。若还有其他共享者，目录保持 S�
 
 以 L1 的 `IM_AD` 为例，前两个字母表示从 I 向 M 转换，后缀 D 表示等数据，A 表示需要跟踪确认。数据已到但确认还没收齐时就进入 `IM_A`。逐出时 `MI_A` 等的是 `PutAck`。目录另有命名规则，例如 `M_m` 等内存读响应，`MI_m` 等内存写确认。
 
-```mermaid
-stateDiagram-v2
-    direction TB
-    I --> IS_D: Load / GetS
-    IS_D --> S: Data
-    I --> IM_AD: Store / GetM
-    IM_AD --> IM_A: DataDirAcks（仍待 Ack）
-    IM_AD --> M: DataDirNoAcks 或 DataOwner
-    IM_A --> M: LastInvAck
-    S --> SM_AD: Store / GetM
-    SM_AD --> SM_A: DataDirAcks（仍待 Ack）
-    SM_AD --> M: DataDirNoAcks 或 DataOwner
-    SM_A --> M: LastInvAck
-    S --> SI_A: Replacement / PutS
-    SI_A --> I: PutAck
-    M --> MI_A: Replacement / PutM
-    MI_A --> I: PutAck
-```
+![L1 Cache Controller 瞬态转换](images/msi/msi_cache_transient_states.svg)
 
 图中展示常规路径。遇到并发请求时，等待中的 L1 也可能收到新的消息。
 
@@ -351,25 +262,7 @@ stateDiagram-v2
 
 下图汇总 [目录状态机](../../../src/learning_gem5/part3/MSI-dir.sm#L463) 的主要路径，省略等待时的自环和并发逐出的部分分支。箭头标注目录收到的事件。
 
-```mermaid
-stateDiagram-v2
-    direction LR
-    [*] --> I
-    I --> S_m: GetS
-    S --> S_m: GetS
-    S_m --> S: MemData
-    I --> M_m: GetM
-    S --> M_m: GetM
-    M_m --> M: MemData
-    M --> M: GetM
-    M --> S_D: GetS
-    S_D --> SS_m: Data
-    SS_m --> S: MemAck
-    S --> S: PutSNotLast
-    S --> I: PutSLast
-    M --> MI_m: PutMOwner
-    MI_m --> I: MemAck
-```
+![Directory Controller 主要状态转换](images/msi/msi_directory_states.svg)
 
 从 M 出发看两条转发路径。收到 GetS 后，目录要等旧 Owner 返回数据，再等内存写确认。收到 GetM 后，目录更新 Owner 并保持 M，数据由两个 L1 直接交接。
 
