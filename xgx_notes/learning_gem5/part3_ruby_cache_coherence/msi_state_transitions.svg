@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 552" width="900" height="552" role="img" aria-labelledby="title desc">
+  <title id="title">MSI Cache Controller 六种主要状态转换</title>
+  <desc id="desc">I 位于顶部，S 位于左下，M 位于右下。蓝色为主动 GetS 与 GetM，红色为被动 Inv、FwdGetS 与 FwdGetM。</desc>
+  <defs>
+    <marker id="blue" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#2879d5"/></marker>
+    <marker id="red" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 Z" fill="#d14c4c"/></marker>
+  </defs>
+  <rect x="1" y="1" width="898" height="550" rx="16" fill="#fff" stroke="#d8e0e9"/>
+  <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M399 64 C238 39 80 189 140 337" stroke="#2879d5" marker-end="url(#blue)"/>
+    <path d="M207 350 Q350 252 430 143" stroke="#d14c4c" marker-end="url(#red)"/>
+    <path d="M501 64 C662 39 820 189 760 337" stroke="#2879d5" marker-end="url(#blue)"/>
+    <path d="M693 350 Q550 252 470 143" stroke="#d14c4c" marker-end="url(#red)"/>
+    <path d="M221 378 Q450 310 679 378" stroke="#2879d5" marker-end="url(#blue)"/>
+    <path d="M679 404 Q450 500 221 404" stroke="#d14c4c" marker-end="url(#red)"/>
+  </g>
+  <g font-family="Arial, 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif" text-anchor="middle" font-size="17" font-weight="500">
+    <g fill="#2879d5">
+      <rect x="32" y="164" width="198" height="54" rx="6" fill="#fff"/>
+      <text x="131" y="185">本核读未命中</text><text x="131" y="208" font-weight="700">GetS</text>
+      <rect x="670" y="164" width="198" height="54" rx="6" fill="#fff"/>
+      <text x="769" y="185">本核写未命中</text><text x="769" y="208" font-weight="700">GetM</text>
+      <rect x="350" y="309" width="200" height="48" rx="6" fill="#fff"/>
+      <text x="450" y="326">本核写升级</text><text x="450" y="346" font-weight="700">GetM</text>
+    </g>
+    <g fill="#d14c4c">
+      <rect x="244" y="223" width="148" height="50" rx="6" fill="#fff"/>
+      <text x="318" y="241">其他核写</text><text x="318" y="263" font-weight="700">Inv</text>
+      <rect x="508" y="223" width="148" height="50" rx="6" fill="#fff"/>
+      <text x="582" y="241">其他核写</text><text x="582" y="263" font-weight="700">FwdGetM</text>
+      <rect x="345" y="454" width="210" height="46" rx="6" fill="#fff"/>
+      <text x="450" y="471">其他核读</text><text x="450" y="492" font-weight="700">FwdGetS</text>
+    </g>
+    <g stroke-width="2.5">
+      <circle cx="450" cy="90" r="57" fill="#edf0f4" stroke="#8a8f98"/>
+      <circle cx="165" cy="389" r="57" fill="#e0f0ff" stroke="#3984df"/>
+      <circle cx="735" cy="389" r="57" fill="#e1f5eb" stroke="#18a269"/>
+    </g>
+    <g fill="#1e293b">
+      <text x="450" y="78" font-size="32" font-weight="700">I</text><text x="450" y="102" font-size="16">Invalid</text><text x="450" y="122" font-size="14">无有效副本</text>
+      <text x="165" y="377" font-size="32" font-weight="700">S</text><text x="165" y="401" font-size="16">Shared</text><text x="165" y="421" font-size="14">共享读</text>
+      <text x="735" y="377" font-size="32" font-weight="700">M</text><text x="735" y="401" font-size="16">Modified</text><text x="735" y="421" font-size="14">独占读写</text>
+    </g>
+    <g font-size="15" fill="#465466">
+      <path d="M240 523 H270" stroke="#2879d5" stroke-width="3" marker-end="url(#blue)"/><text x="349" y="528">主动申请权限</text>
+      <path d="M480 523 H510" stroke="#d14c4c" stroke-width="3" marker-end="url(#red)"/><text x="615" y="528">被动降级或失效</text>
+    </g>
+  </g>
+</svg>
