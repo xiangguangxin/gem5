@@ -20,8 +20,8 @@
       <text x="131" y="185">本核读未命中</text><text x="131" y="208" font-weight="700">GetS</text>
       <rect x="670" y="164" width="198" height="54" rx="6" fill="#fff"/>
       <text x="769" y="185">本核写未命中</text><text x="769" y="208" font-weight="700">GetM</text>
-      <rect x="350" y="309" width="200" height="48" rx="6" fill="#fff"/>
-      <text x="450" y="326">本核写升级</text><text x="450" y="346" font-weight="700">GetM</text>
+      <rect x="350" y="280" width="200" height="48" rx="6" fill="#fff"/>
+      <text x="450" y="298">本核写升级</text><text x="450" y="320" font-weight="700">GetM</text>
     </g>
     <g fill="#d14c4c">
       <rect x="244" y="223" width="148" height="50" rx="6" fill="#fff"/>
