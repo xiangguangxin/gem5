@@ -51,6 +51,69 @@ MSI 取名自 Modified、Shared 和 Invalid 三种稳定状态。它按缓存行
 
 沿着**同一个 L1** 的状态读图。本核读写会主动申请权限，其他核的请求则可能让本地副本降级或失效。图中每条箭头概括一次事务的结果，中间可能要等多条消息。
 
+### 六种主要状态转换：主动申请与被动降级
+
+先只看六条核心路径，不考虑缓存替换、自环和瞬态。观察对象始终是**同一个 L1 Cache Controller 中同一条缓存行**。
+
+```mermaid
+flowchart TB
+    I["I · Invalid<br/>无有效副本"]
+    S["S · Shared<br/>只读共享"]
+    M["M · Modified<br/>独占读写"]
+    I -->|"本核读未命中 · GetS"| S
+    I -->|"本核写未命中 · GetM"| M
+    S -->|"本核写升级 · GetM"| M
+    M -->|"其他核读 · FwdGetS"| S
+    M -->|"其他核写 · FwdGetM"| I
+    S -->|"其他核写 · Inv"| I
+    classDef invalid fill:#edf0f4,stroke:#838b99,color:#243040;
+    classDef shared fill:#dcefff,stroke:#3984df,color:#173e68;
+    classDef modified fill:#ddf5e8,stroke:#18a269,color:#14583c;
+    class I invalid;
+    class S shared;
+    class M modified;
+    linkStyle 0,1,2 stroke:#3984df,stroke-width:2px;
+    linkStyle 3,4,5 stroke:#dc5656,stroke-width:2px;
+```
+
+蓝色箭头为本核主动申请权限，红色箭头为其他核请求引起的被动降级或失效。箭头表示事务完成后的稳定状态，并非一次时钟内完成的原子跳转。
+
+### 转换关系与记忆规律
+
+| 类型 | 本地状态转换 | 触发事件 | 权限变化与消息 |
+|---|---|---|---|
+| 主动 | I → S | 本核 Load（读未命中） | 无权限 → 共享读；发送 `GetS`，等待 Data |
+| 主动 | I → M | 本核 Store（写未命中） | 无权限 → 独占读写；发送 `GetM`，等待数据及必要的 InvAck |
+| 主动 | S → M | 本核 Store（写升级） | 共享读 → 独占读写；发送 `GetM`，教学版仍等待数据及必要的 InvAck |
+| 被动 | M → S | 收到 `FwdGetS` | 独占读写 → 共享读；向读请求者与目录分别提供最新 Data |
+| 被动 | M → I | 收到 `FwdGetM` | 独占读写 → 无权限；向写请求者交接最新 Data |
+| 被动 | S → I | 收到 `Inv` | 共享读 → 无权限；向写请求者发送 `InvAck` |
+
+**规律一：按权限强弱记住 I → S → M。** I 无有效访问权限，S 可以读，M 可以读写。本核访问权限不够，就主动申请更强权限：读申请 GetS，写申请 GetM。被动转换则使权限减弱：别人读时，旧 M 持有者保留自己的读权限；别人写时，其他有效副本必须失效。
+
+**规律二：从两个核的角度看一次事务，主动和被动转换往往成对出现。**
+
+| 初始状态（请求核 A / 其他核 B） | A 的主动转换 | B 的被动转换 | 最终状态（A / B） |
+|---|---|---|---|
+| I / M，A 读 | I → S | M → S | S / S |
+| I / M，A 写 | I → M | M → I | M / I |
+| I / S，A 写 | I → M | S → I | M / I |
+| S / S，A 写 | S → M | S → I | M / I |
+
+并非每次主动转换都有对应的被动转换。例如没有其他有效副本时 I → S 或 I → M 可以直接从内存获得数据；I / S 下 A 读也不需要 B 改变状态。合法稳定态中不能同时存在一个 M 副本和另一个 S 或 M 副本。
+
+**规律三：区分命中、主动替换与目录协调。**
+
+- 本地读命中：S → S、M → M；本地写命中：M → M，不需要为本次命中重新向目录申请权限。
+- 主动缓存替换同样会让权限下降：S → I 发送 `PutS`，M → I 发送携带最新数据的 `PutM`，两者通常经过等待 `PutAck` 的瞬态。
+- Directory 负责记录、协调和转发，不直接修改其他 L1 的状态位；各 L1 根据自己收到的事件执行转换。
+
+**面试速记：** 本核读缺权限发 GetS，写缺权限发 GetM；别人读 M 降 S，别人写 M/S 变 I；自己逐出用 PutS/PutM。实际进入 M 前必须满足数据与失效确认条件。
+
+### 完整稳定状态转换图
+
+再把主动逐出和命中自环补回去，得到下面的完整稳定状态图。
+
 ```mermaid
 stateDiagram-v2
     direction LR
