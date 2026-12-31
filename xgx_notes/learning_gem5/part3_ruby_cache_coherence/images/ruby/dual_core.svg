@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 668" width="1080" height="668" font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif" role="img"><title>教学版 MSI · 双核拓扑</title>
+<defs>
+<marker id="s2563b5" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#2563b5"/></marker>
+<marker id="e2563b5" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#2563b5"/></marker>
+<marker id="s087654" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#087654"/></marker>
+<marker id="e087654" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#087654"/></marker>
+<marker id="s536880" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#536880"/></marker>
+<marker id="e536880" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#536880"/></marker>
+<marker id="sb84243" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#b84243"/></marker>
+<marker id="eb84243" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#b84243"/></marker>
+<marker id="s975509" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#975509"/></marker>
+<marker id="e975509" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#975509"/></marker>
+</defs>
+<rect x="1" y="1" width="1078" height="666" rx="12" fill="#fff" stroke="#ced9e5"/>
+<text x="32" y="43" fill="#172f4c" font-size="25" font-weight="700" text-anchor="start">教学版 MSI · 双核拓扑</text>
+<rect x="222.0" y="79" width="236" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="340" y="108" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">核 0</text>
+<text x="340" y="131" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">取指与数据访问</text>
+<rect x="222.0" y="190" width="236" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="340" y="228" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">Sequencer 0</text>
+<path d="M340 144 V189" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s2563b5)"  marker-end="url(#e2563b5)"/>
+<rect x="222.0" y="300" width="236" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="340" y="329" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">L1 A</text>
+<text x="340" y="352" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">统一 L1 控制器</text>
+<path d="M340 255 V299" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s2563b5)"  marker-end="url(#e2563b5)"/>
+<rect x="27.0" y="300" width="166" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="110" y="329" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">CacheMemory</text>
+<text x="110" y="352" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">实例 0</text>
+<path d="M221 332 H194" stroke="#536880" fill="none" stroke-width="2.4" stroke-linejoin="round"  stroke-dasharray="7 5" marker-end="url(#e536880)"/>
+<path d="M340 365 V402" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s2563b5)"  marker-end="url(#e2563b5)"/>
+<rect x="622.0" y="79" width="236" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="740" y="108" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">核 1</text>
+<text x="740" y="131" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">取指与数据访问</text>
+<rect x="622.0" y="190" width="236" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="740" y="228" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">Sequencer 1</text>
+<path d="M740 144 V189" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s2563b5)"  marker-end="url(#e2563b5)"/>
+<rect x="622.0" y="300" width="236" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="740" y="329" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">L1 B</text>
+<text x="740" y="352" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">统一 L1 控制器</text>
+<path d="M740 255 V299" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s2563b5)"  marker-end="url(#e2563b5)"/>
+<rect x="887.0" y="300" width="166" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="970" y="329" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">CacheMemory</text>
+<text x="970" y="352" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">实例 1</text>
+<path d="M859 332 H886" stroke="#536880" fill="none" stroke-width="2.4" stroke-linejoin="round"  stroke-dasharray="7 5" marker-end="url(#e536880)"/>
+<path d="M740 365 V402" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s2563b5)"  marker-end="url(#e2563b5)"/>
+<rect x="156.0" y="403" width="768" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="540" y="432" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">SimpleNetwork</text>
+<text x="540" y="455" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">VNet 0 请求   /   VNet 1 转发   /   VNet 2 响应</text>
+<rect x="417.0" y="502" width="246" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="540" y="540" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">目录控制器</text>
+<path d="M540 468 V501" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s2563b5)"  marker-end="url(#e2563b5)"/>
+<rect x="729.0" y="502" width="260" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="859" y="540" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">DirectoryMemory</text>
+<path d="M664 534 H728" stroke="#536880" fill="none" stroke-width="2.4" stroke-linejoin="round"  stroke-dasharray="7 5" marker-end="url(#e536880)"/>
+<rect x="417.0" y="584" width="246" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="540" y="622" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">内存控制器</text>
+<path d="M540 567 V583" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s087654)"  marker-end="url(#e087654)"/>
+</svg>

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 766" width="1080" height="766" font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif" role="img"><title>从消息入队到控制器执行状态转换</title>
+<defs>
+<marker id="s2563b5" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#2563b5"/></marker>
+<marker id="e2563b5" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#2563b5"/></marker>
+<marker id="s087654" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#087654"/></marker>
+<marker id="e087654" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#087654"/></marker>
+<marker id="s536880" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#536880"/></marker>
+<marker id="e536880" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#536880"/></marker>
+<marker id="sb84243" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#b84243"/></marker>
+<marker id="eb84243" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#b84243"/></marker>
+<marker id="s975509" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#975509"/></marker>
+<marker id="e975509" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#975509"/></marker>
+</defs>
+<rect x="1" y="1" width="1078" height="764" rx="12" fill="#fff" stroke="#ced9e5"/>
+<text x="32" y="43" fill="#172f4c" font-size="25" font-weight="700" text-anchor="start">从消息入队到控制器执行状态转换</text>
+<rect x="231.0" y="76" width="444" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="453" y="105" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">MessageBuffer.enqueue</text>
+<text x="453" y="128" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">计算消息就绪时间</text>
+<rect x="231.0" y="179" width="444" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="453" y="208" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">安排消费者唤醒</text>
+<text x="453" y="231" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">EventQueue 调度 Controller.wakeup</text>
+<path d="M453 141 V178" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<rect x="231.0" y="282" width="444" height="64" rx="12" fill="#fff5dc" stroke="#975509"/>
+<text x="453" y="311" fill="#975509" font-size="19" font-weight="700" text-anchor="middle">检查输入端口 in_port</text>
+<text x="453" y="334" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">isReady() 成立吗？</text>
+<path d="M453 244 V281" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<rect x="231.0" y="390" width="444" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="453" y="419" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">peek 查看队首消息</text>
+<text x="453" y="442" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">trigger 触发本地事件</text>
+<path d="M453 347 V389" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<rect x="231.0" y="498" width="444" height="64" rx="12" fill="#fff5dc" stroke="#975509"/>
+<text x="453" y="527" fill="#975509" font-size="19" font-weight="700" text-anchor="middle">检查状态和资源</text>
+<text x="453" y="550" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">当前允许处理吗？</text>
+<path d="M453 455 V497" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<rect x="231.0" y="606" width="444" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="453" y="635" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">执行协议动作</text>
+<text x="453" y="658" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">按转换规则出队并更新状态</text>
+<path d="M453 563 V605" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<rect x="760.0" y="282" width="272" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="896" y="320" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">检查其他输入端口</text>
+<path d="M676 314 H759" stroke="#b84243" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#eb84243)"/>
+<text x="718" y="304" fill="#b84243" font-size="17" font-weight="500" text-anchor="middle">否</text>
+<text x="478" y="374" fill="#2563b5" font-size="17" font-weight="500" text-anchor="middle">是</text>
+<rect x="760.0" y="498" width="272" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="896" y="536" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">按协议等待或重试</text>
+<path d="M676 530 H759" stroke="#b84243" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#eb84243)"/>
+<text x="718" y="520" fill="#b84243" font-size="17" font-weight="500" text-anchor="middle">否</text>
+<text x="478" y="590" fill="#2563b5" font-size="17" font-weight="500" text-anchor="middle">是</text>
+<path d="M230 638 H100 V108 H230" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e087654)"/>
+<text x="165" y="688" fill="#087654" font-size="17" font-weight="500" text-anchor="middle">若发出新消息</text>
+<text x="540" y="732" fill="#536880" font-size="17" font-weight="500" text-anchor="middle">peek 只查看消息。是否出队由当前转换执行的动作决定。</text>
+</svg>

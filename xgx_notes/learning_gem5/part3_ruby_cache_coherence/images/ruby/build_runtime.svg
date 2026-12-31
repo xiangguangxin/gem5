@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 497" width="1080" height="497" font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif" role="img"><title>协议代码如何变成运行中的控制器</title>
+<defs>
+<marker id="s2563b5" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#2563b5"/></marker>
+<marker id="e2563b5" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#2563b5"/></marker>
+<marker id="s087654" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#087654"/></marker>
+<marker id="e087654" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#087654"/></marker>
+<marker id="s536880" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#536880"/></marker>
+<marker id="e536880" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#536880"/></marker>
+<marker id="sb84243" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#b84243"/></marker>
+<marker id="eb84243" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#b84243"/></marker>
+<marker id="s975509" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#975509"/></marker>
+<marker id="e975509" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#975509"/></marker>
+</defs>
+<rect x="1" y="1" width="1078" height="495" rx="12" fill="#fff" stroke="#ced9e5"/>
+<text x="32" y="43" fill="#172f4c" font-size="25" font-weight="700" text-anchor="start">协议代码如何变成运行中的控制器</text>
+<rect x="24" y="70" width="1032" height="131" rx="12" fill="#fafcfe" stroke="#d3deea"/>
+<rect x="24" y="249" width="1032" height="220" rx="12" fill="#fafcfe" stroke="#d3deea"/>
+<text x="46" y="96" fill="#536880" font-size="17" font-weight="700" text-anchor="start">构建时</text>
+<text x="46" y="276" fill="#536880" font-size="17" font-weight="700" text-anchor="start">实例化与运行</text>
+<rect x="65.0" y="116" width="250" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="190" y="145" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">MSI 协议文件</text>
+<text x="190" y="168" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">.sm 状态、事件与动作</text>
+<rect x="421.0" y="116" width="238" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="540" y="154" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">SLICC 编译器</text>
+<rect x="750.0" y="116" width="280" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="890" y="154" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">C++ 控制器代码</text>
+<path d="M316 148 H420" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<path d="M660 148 H749" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<path d="M890 181 V290" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<text x="816" y="229" fill="#2563b5" font-size="17" font-weight="500" text-anchor="middle">编译后实例化</text>
+<rect x="65.0" y="291" width="250" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="190" y="329" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">Python 配置</text>
+<rect x="750.0" y="291" width="280" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="890" y="329" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">控制器实例</text>
+<path d="M316 323 H749" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<text x="520" y="309" fill="#2563b5" font-size="17" font-weight="500" text-anchor="middle">创建并连接</text>
+<rect x="385.0" y="362" width="310" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="540" y="400" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">Sequencer、缓存与网络</text>
+<path d="M190 356 V394 H384" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e087654)"/>
+<path d="M696 394 H814 V356" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s087654)"  marker-end="url(#e087654)"/>
+<rect x="876.0" y="391" width="154" height="64" rx="12" fill="#fff5dc" stroke="#975509"/>
+<text x="953" y="429" fill="#975509" font-size="19" font-weight="700" text-anchor="middle">事件队列</text>
+<path d="M953 390 V356" stroke="#975509" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e975509)"/>
+<text x="906" y="380" fill="#975509" font-size="14" font-weight="500" text-anchor="middle">唤醒</text>
+</svg>

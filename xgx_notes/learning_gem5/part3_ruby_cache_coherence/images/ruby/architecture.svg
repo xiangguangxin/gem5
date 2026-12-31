@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 902" width="1080" height="902" font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif" role="img"><title>Ruby 整体架构</title>
+<defs>
+<marker id="s2563b5" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#2563b5"/></marker>
+<marker id="e2563b5" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#2563b5"/></marker>
+<marker id="s087654" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#087654"/></marker>
+<marker id="e087654" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#087654"/></marker>
+<marker id="s536880" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#536880"/></marker>
+<marker id="e536880" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#536880"/></marker>
+<marker id="sb84243" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#b84243"/></marker>
+<marker id="eb84243" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#b84243"/></marker>
+<marker id="s975509" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#975509"/></marker>
+<marker id="e975509" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#975509"/></marker>
+</defs>
+<rect x="1" y="1" width="1078" height="900" rx="12" fill="#fff" stroke="#ced9e5"/>
+<text x="32" y="43" fill="#172f4c" font-size="25" font-weight="700" text-anchor="start">Ruby 整体架构</text>
+<rect x="26" y="161" width="1028" height="623" rx="12" fill="#fafcfe" stroke="#a5bdd5"/>
+<text x="47" y="190" fill="#536880" font-size="18" font-weight="700" text-anchor="start">RubySystem · 全局参数与组件管理</text>
+<rect x="232.0" y="62" width="250" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="357" y="100" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">CPU 侧端口</text>
+<rect x="743.5" y="62" width="245" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="866" y="100" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">DMA 设备（可选）</text>
+<rect x="184.0" y="209" width="346" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="357" y="247" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">RubyPort / RubySequencer</text>
+<path d="M357 127 V208" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s2563b5)"  marker-end="url(#e2563b5)"/>
+<text x="409" y="154" fill="#2563b5" font-size="17" font-weight="500" text-anchor="middle">Packet</text>
+<rect x="205.5" y="315" width="303" height="64" rx="12" fill="#fff5dc" stroke="#975509"/>
+<text x="357" y="344" fill="#975509" font-size="19" font-weight="700" text-anchor="middle">mandatoryQueue</text>
+<text x="357" y="367" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">本地请求队列</text>
+<path d="M357 274 V314" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<text x="430" y="299" fill="#2563b5" font-size="17" font-weight="500" text-anchor="middle">RubyRequest</text>
+<rect x="207.0" y="420" width="300" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="357" y="458" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">L1 缓存控制器</text>
+<path d="M357 380 V419" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<path d="M206 452 H93 V241 H183" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"  stroke-dasharray="7 5" marker-end="url(#e087654)"/>
+<text x="148" y="350" fill="#087654" font-size="17" font-weight="500" text-anchor="middle">完成回调</text>
+<rect x="543.0" y="329" width="222" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="654" y="358" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">CacheMemory</text>
+<text x="654" y="381" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">缓存项与数据</text>
+<rect x="543.0" y="420" width="202" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="644" y="449" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">TBEs</text>
+<text x="644" y="472" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">未完成事务</text>
+<path d="M508 435 H525 V361 H542" stroke="#536880" fill="none" stroke-width="2.4" stroke-linejoin="round"  stroke-dasharray="7 5" marker-end="url(#e536880)"/>
+<path d="M508 452 H542" stroke="#536880" fill="none" stroke-width="2.4" stroke-linejoin="round"  stroke-dasharray="7 5" marker-end="url(#e536880)"/>
+<rect x="762.0" y="420" width="258" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="891" y="449" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">DMASequencer</text>
+<text x="891" y="472" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">与 DMA 控制器（可选）</text>
+<path d="M866 127 V419" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s2563b5)"  marker-end="url(#e2563b5)"/>
+<rect x="65.0" y="527" width="950" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="540" y="556" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">Ruby 消息网络</text>
+<text x="540" y="579" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">SimpleNetwork 或 Garnet</text>
+<path d="M357 485 V526" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s2563b5)"  marker-end="url(#e2563b5)"/>
+<text x="275" y="511" fill="#2563b5" font-size="15" font-weight="500" text-anchor="middle">MessageBuffer</text>
+<path d="M891 485 V526" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s2563b5)"  marker-end="url(#e2563b5)"/>
+<text x="809" y="511" fill="#2563b5" font-size="15" font-weight="500" text-anchor="middle">MessageBuffer</text>
+<rect x="61.0" y="640" width="322" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="222" y="669" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">其他缓存层级与控制器</text>
+<text x="222" y="692" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">L2、L3 等（可选）</text>
+<rect x="427.0" y="640" width="226" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="540" y="678" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">目录控制器</text>
+<rect x="711.5" y="640" width="293" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="858" y="669" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">DirectoryMemory</text>
+<text x="858" y="692" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">目录项</text>
+<path d="M222 592 V639" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s2563b5)"  marker-end="url(#e2563b5)"/>
+<text x="301" y="620" fill="#2563b5" font-size="15" font-weight="500" text-anchor="middle">MessageBuffer</text>
+<path d="M540 592 V639" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s2563b5)"  marker-end="url(#e2563b5)"/>
+<text x="619" y="620" fill="#2563b5" font-size="15" font-weight="500" text-anchor="middle">MessageBuffer</text>
+<path d="M654 672 H710" stroke="#536880" fill="none" stroke-width="2.4" stroke-linejoin="round"  stroke-dasharray="7 5" marker-end="url(#e536880)"/>
+<rect x="401" y="743" width="278" height="34" rx="12" fill="#fff5dc" stroke="#975509"/>
+<text x="540" y="766" fill="#975509" font-size="17" font-weight="500" text-anchor="middle">内存侧请求与响应队列</text>
+<path d="M540 705 V742" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s087654)"  marker-end="url(#e087654)"/>
+<rect x="401.0" y="816" width="278" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="540" y="854" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">主存系统</text>
+<path d="M540 778 V815" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s087654)"  marker-end="url(#e087654)"/>
+<text x="608" y="803" fill="#087654" font-size="15" font-weight="500" text-anchor="middle">内存端口</text>
+</svg>

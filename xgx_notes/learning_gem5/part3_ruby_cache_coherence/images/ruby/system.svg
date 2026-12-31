@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 485" width="1080" height="485" font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif" role="img"><title>Ruby 在 gem5 系统中的位置</title>
+<defs>
+<marker id="s2563b5" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#2563b5"/></marker>
+<marker id="e2563b5" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#2563b5"/></marker>
+<marker id="s087654" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#087654"/></marker>
+<marker id="e087654" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#087654"/></marker>
+<marker id="s536880" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#536880"/></marker>
+<marker id="e536880" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#536880"/></marker>
+<marker id="sb84243" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#b84243"/></marker>
+<marker id="eb84243" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#b84243"/></marker>
+<marker id="s975509" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#975509"/></marker>
+<marker id="e975509" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#975509"/></marker>
+</defs>
+<rect x="1" y="1" width="1078" height="483" rx="12" fill="#fff" stroke="#ced9e5"/>
+<text x="32" y="43" fill="#172f4c" font-size="25" font-weight="700" text-anchor="start">Ruby 在 gem5 系统中的位置</text>
+<rect x="25" y="66" width="1030" height="395" rx="12" fill="#fafcfe" stroke="#d3deea"/>
+<text x="46" y="96" fill="#536880" font-size="18" font-weight="700" text-anchor="start">System</text>
+<rect x="185.0" y="98" width="270" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="320" y="136" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">处理器核心 CPU</text>
+<rect x="674.5" y="98" width="325" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="837" y="127" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">I/O 互连与桥接</text>
+<text x="837" y="150" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">按需配置</text>
+<path d="M456 130 H674" stroke="#536880" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s536880)"  marker-end="url(#e536880)"/>
+<text x="565" y="115" fill="#536880" font-size="17" font-weight="500" text-anchor="middle">设备寄存器访问</text>
+<rect x="52" y="226" width="574" height="124" rx="12" fill="#fff" stroke="#9db9d9"/>
+<text x="339" y="252" fill="#536880" font-size="17" font-weight="700" text-anchor="middle">缓存与一致性子系统 · 两种常见实现</text>
+<rect x="73.0" y="269" width="246" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="196" y="298" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">Classic</text>
+<text x="196" y="321" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">Cache 与交叉开关</text>
+<rect x="343.0" y="269" width="262" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="474" y="298" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">Ruby</text>
+<text x="474" y="321" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">协议控制器与消息网络</text>
+<path d="M320 163 V225" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s2563b5)"  marker-end="url(#e2563b5)"/>
+<text x="425" y="201" fill="#536880" font-size="17" font-weight="500" text-anchor="middle">取指与数据访问</text>
+<rect x="705.0" y="258" width="264" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="837" y="287" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">I/O 设备与 DMA</text>
+<text x="837" y="310" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">可选</text>
+<path d="M837 163 V257" stroke="#536880" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s536880)"  marker-end="url(#e536880)"/>
+<path d="M627 290 H704" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s2563b5)"  marker-end="url(#e2563b5)"/>
+<text x="665" y="272" fill="#2563b5" font-size="17" font-weight="500" text-anchor="middle">DMA</text>
+<text x="665" y="316" fill="#2563b5" font-size="15" font-weight="500" text-anchor="middle">可选</text>
+<rect x="100.0" y="379" width="440" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="320" y="408" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">主存系统</text>
+<text x="320" y="431" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">内存控制器与存储介质</text>
+<path d="M320 351 V378" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s087654)"  marker-end="url(#e087654)"/>
+<text x="424" y="371" fill="#087654" font-size="15" font-weight="500" text-anchor="middle">内存请求与响应</text>
+</svg>

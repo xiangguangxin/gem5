@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 231" width="1080" height="231" font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif" role="img"><title>控制器之间的单向消息路径</title>
+<defs>
+<marker id="s2563b5" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#2563b5"/></marker>
+<marker id="e2563b5" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#2563b5"/></marker>
+<marker id="s087654" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#087654"/></marker>
+<marker id="e087654" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#087654"/></marker>
+<marker id="s536880" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#536880"/></marker>
+<marker id="e536880" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#536880"/></marker>
+<marker id="sb84243" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#b84243"/></marker>
+<marker id="eb84243" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#b84243"/></marker>
+<marker id="s975509" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#975509"/></marker>
+<marker id="e975509" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#975509"/></marker>
+</defs>
+<rect x="1" y="1" width="1078" height="229" rx="12" fill="#fff" stroke="#ced9e5"/>
+<text x="32" y="43" fill="#172f4c" font-size="25" font-weight="700" text-anchor="start">控制器之间的单向消息路径</text>
+<rect x="33.0" y="87" width="174" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="120" y="116" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">发送控制器</text>
+<text x="120" y="139" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">产生协议消息</text>
+<rect x="243.0" y="87" width="174" height="64" rx="12" fill="#fff5dc" stroke="#975509"/>
+<text x="330" y="116" fill="#975509" font-size="19" font-weight="700" text-anchor="middle">MessageBuffer</text>
+<text x="330" y="139" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">输出队列</text>
+<path d="M208 119 H242" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<rect x="453.0" y="87" width="174" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="540" y="116" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">Ruby 网络</text>
+<text x="540" y="139" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">路由与传输</text>
+<path d="M418 119 H452" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<rect x="663.0" y="87" width="174" height="64" rx="12" fill="#fff5dc" stroke="#975509"/>
+<text x="750" y="116" fill="#975509" font-size="19" font-weight="700" text-anchor="middle">MessageBuffer</text>
+<text x="750" y="139" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">输入队列</text>
+<path d="M628 119 H662" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<rect x="873.0" y="87" width="174" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="960" y="116" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">接收控制器</text>
+<text x="960" y="139" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">检查并处理消息</text>
+<path d="M838 119 H872" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<text x="540" y="196" fill="#536880" font-size="17" font-weight="500" text-anchor="middle">消息入队、消息就绪、控制器处理是三个不同的时间点。</text>
+</svg>

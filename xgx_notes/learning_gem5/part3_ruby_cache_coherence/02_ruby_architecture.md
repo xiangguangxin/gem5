@@ -14,24 +14,7 @@
 
 ### Ruby 在 gem5 系统中的位置
 
-```mermaid
-flowchart TB
-    subgraph SYS["System · 被模拟的系统"]
-        CPU["处理器核心 CPU"]
-        DEV["I/O 设备与 DMA（可选）"]
-        IO["I/O 互连与桥接（按需配置）"]
-        subgraph H["缓存与一致性子系统 · 常见实现选择"]
-            CL["Classic · Cache 与交叉开关"]
-            RU["Ruby · 协议控制器与消息网络"]
-        end
-        MEM["内存系统 · 内存控制器与存储介质"]
-        CPU <-->|取指与数据访问| H
-        CPU <-->|设备寄存器访问| IO
-        IO <--> DEV
-        DEV <-->|可选 DMA 访存路径| H
-        H <-->|内存请求与响应| MEM
-    end
-```
+![Ruby 在 gem5 系统中的位置](images/ruby/system.svg)
 
 从 CPU 沿着“取指与数据访问”向下看，首先遇到缓存与一致性子系统。缓存可以在本地满足一部分访问，也可以向其他缓存或主存请求数据。图中的 Classic 和 Ruby 是这一层的两种常见实现。选择 Ruby 时，CPU 仍通过 gem5 的端口提交请求，主存仍负责处理内存读写，二者之间的缓存和一致性工作由 Ruby 承担。
 
@@ -45,38 +28,7 @@ flowchart TB
 
 下图展示目录式 Ruby 系统。外框表示 `RubySystem` 的管理范围，框外是发起访存的 CPU、可选的 DMA 设备和提供存储的主存系统。实线表示请求、响应或协议消息的通路，虚线表示完成回调或对本地数据结构的访问。
 
-```mermaid
-flowchart TB
-    CPU["CPU 侧端口"]
-    DMA["DMA 设备（可选）"]
-    subgraph RS["RubySystem · 全局参数与组件管理"]
-        SEQ["RubyPort / RubySequencer"]
-        MQ["mandatoryQueue · 本地请求队列"]
-        L1["靠近 CPU 的缓存控制器（通常为 L1）"]
-        LC["CacheMemory · 缓存项与数据"]
-        LT["TBEs · 未完成事务"]
-        DA["DMASequencer 与 DMA 控制器（可选）"]
-        NET["Ruby 消息网络 · SimpleNetwork 或 Garnet"]
-        L2["其他缓存层级及其控制器（L2、L3 等，可选）"]
-        DIR["目录控制器"]
-        DM["DirectoryMemory · 目录项"]
-        MEMQ["内存侧请求与响应队列"]
-        SEQ -->|RubyRequest| MQ
-        MQ --> L1
-        L1 -.->|完成回调| SEQ
-        L1 -.-> LC
-        L1 -.-> LT
-        L1 <-->|MessageBuffer| NET
-        DA <-->|MessageBuffer| NET
-        NET <-->|MessageBuffer| L2
-        NET <-->|MessageBuffer| DIR
-        DIR -.-> DM
-        DIR <--> MEMQ
-    end
-    CPU <-->|Packet| SEQ
-    DMA <--> DA
-    MEMQ <-->|内存端口| MEM["主存系统"]
-```
+![Ruby 整体架构](images/ruby/architecture.svg)
 
 ### 从图上分清三类连接
 
@@ -98,20 +50,7 @@ flowchart TB
 
 两核通过 SimpleNetwork 连接同一个目录，配置中没有 L2、L3 或 DMA 控制器。图中省略系统端口代理和网络内部的交换节点。
 
-```mermaid
-flowchart TB
-    C0["核 0"] <--> S0["Sequencer 0"]
-    C1["核 1"] <--> S1["Sequencer 1"]
-    S0 <--> A["L1 A"]
-    S1 <--> B["L1 B"]
-    A -.-> CA["CacheMemory 0"]
-    B -.-> CB["CacheMemory 1"]
-    A <--> N["SimpleNetwork · 3 个 VNet"]
-    B <--> N
-    N <--> D["目录控制器"]
-    D -.-> DM["DirectoryMemory"]
-    D <--> M["内存控制器"]
-```
+![教学版 MSI · 双核拓扑](images/ruby/dual_core.svg)
 
 把两张图对照起来看，通用图中的一个 L1 控制器框在这里展开成了 A、B 两个实例，分别对应核 0 和核 1。它们运行相同的协议，各自维护缓存数据和状态，共用一个网络和一个目录。Sequencer 与 L1 之间的双向箭头合并了本地请求队列和完成回调两条路径。
 
@@ -204,13 +143,7 @@ L1 只知道自己的权限。要确定其他缓存是否持有副本、写入�
 
 架构图里从 L1 连到网络的一条双向线，实际由多条单向通路组成。沿其中一个方向展开，可以看到发送和接收两端各有一个 MessageBuffer。
 
-```mermaid
-flowchart LR
-    S["发送控制器"] --> O["输出 MessageBuffer"]
-    O --> N["网络 · 路由与传输"]
-    N --> I["输入 MessageBuffer"]
-    I --> R["接收控制器"]
-```
+![控制器之间的单向消息路径](images/ruby/message_path.svg)
 
 - **[MessageBuffer](05_message_buffer.md)** 保存等待处理的消息，记录最早就绪时间，并安排消费者唤醒。消息已经在队列里、已经就绪、已经被控制器处理，是三个不同的时间点。
 - **虚拟网络（VNet）** 对不同用途的消息进行逻辑分组。协议可以将请求、转发、响应分开，使解除等待所需的响应有独立的接收通道。分组数量和用途由协议定义。
@@ -267,20 +200,7 @@ VNet 是同一 Ruby 网络中的**逻辑通道编号**。教学版 MSI 在 [msi_
 
 ### 5.1 Python、SLICC 和 C++ 怎样协作？
 
-```mermaid
-flowchart LR
-    subgraph Build["构建时"]
-        SM["MSI 的 .sm 文件"] --> G["SLICC 编译器"]
-        G --> C["生成的 C++ 控制器代码"]
-    end
-    subgraph Run["实例化与运行"]
-        P["Python 配置"] -->|创建并连接| O["控制器实例"]
-        P --> R["Sequencer、缓存与网络实例"]
-        O <--> R
-        E["事件队列"] -->|调度唤醒| O
-    end
-    C -->|编译后实例化| O
-```
+![协议代码如何变成运行中的控制器](images/ruby/build_runtime.svg)
 
 构建 gem5 时，SLICC 编译器根据协议文件中的状态、事件和转换规则生成 C++ 控制器代码。运行仿真时，Python 配置决定创建多少个控制器实例，以及各实例怎样连接队列、缓存和网络。
 
@@ -290,19 +210,7 @@ flowchart LR
 
 组件之间的连线只说明消息能送到哪里。消息何时可用、控制器何时检查队列，由消息的就绪时间和[事件队列](../../../src/sim/eventq.hh)共同决定。gem5 用 tick 表示仿真时间，各组件按自己的时钟域安排事件。
 
-```mermaid
-flowchart TD
-    A["MessageBuffer.enqueue"] --> B["按就绪时间安排消费者唤醒"]
-    B --> C["事件队列调度 Controller.wakeup"]
-    C --> D["检查 in_port"]
-    D --> E{"isReady 成立？"}
-    E -->|否| F["检查其他输入端口"]
-    E -->|是| G["peek 查看消息，trigger 触发事件"]
-    G --> H{"当前状态和资源允许处理？"}
-    H -->|否| I["按协议等待或重试"]
-    H -->|是| J["执行动作，按转换规则出队并更新状态"]
-    J -->|若发出新消息| A
-```
+![从消息入队到控制器执行状态转换](images/ruby/controller_wakeup.svg)
 
 以本地 `mandatoryQueue` 为例，Sequencer 放入请求后，L1 控制器通过下面的调用链被唤醒。SLICC 生成的控制器初始化代码会调用 `mandatoryQueue.setConsumer(this)`，使队列的 `m_consumer` 指向该控制器。
 
@@ -434,22 +342,7 @@ Sequencer 根据控制器的 `mandatoryQueueLatency()` 设置入队延迟。[MSI
 
 回到上一章中核 0 第一次读 X 的时刻。假设 X 占 4 B，起始物理地址是 `0x1048`，缓存行大小是 64 B。X 所在行从 `0x1040` 开始，行内偏移为 `0x1048 − 0x1040 = 8`。A 和目录对这一行都处于 `I`，A 的目标组有空路，事务表也有空位。图中 A 与目录之间的消息经过 Ruby 网络，目录与主存之间的读写经过内存端口。
 
-```mermaid
-sequenceDiagram
-    participant C as 核 0
-    participant Q as Sequencer 0
-    participant L as L1 A
-    participant D as 目录
-    participant M as 主存
-    C->>Q: ReadReq · 0x1048，4 B
-    Q->>L: mandatoryQueue · RubyRequest
-    L->>D: GetS · 0x1040，A 进入 IS_D
-    D->>M: ReadReq · 0x1040，64 B
-    M-->>D: 返回整行数据
-    D-->>L: Data · A 进入 S
-    L-->>Q: readCallback · 整行数据
-    Q-->>C: ReadResp · 4 B
-```
+![一次读未命中 · CPU 请求 4 B，主存返回 64 B](images/ruby/read_miss.svg)
 
 沿图看三个位置，就能解释两端的长度为什么不同。
 
