@@ -55,26 +55,7 @@ MSI 取名自 Modified、Shared 和 Invalid 三种稳定状态。它按缓存行
 
 先只看六条核心路径，不考虑缓存替换、自环和瞬态。观察对象始终是**同一个 L1 Cache Controller 中同一条缓存行**。
 
-```mermaid
-flowchart TB
-    I["I · Invalid<br/>无有效副本"]
-    S["S · Shared<br/>只读共享"]
-    M["M · Modified<br/>独占读写"]
-    I -->|"本核读未命中 · GetS"| S
-    I -->|"本核写未命中 · GetM"| M
-    S -->|"本核写升级 · GetM"| M
-    M -->|"其他核读 · FwdGetS"| S
-    M -->|"其他核写 · FwdGetM"| I
-    S -->|"其他核写 · Inv"| I
-    classDef invalid fill:#edf0f4,stroke:#838b99,color:#243040;
-    classDef shared fill:#dcefff,stroke:#3984df,color:#173e68;
-    classDef modified fill:#ddf5e8,stroke:#18a269,color:#14583c;
-    class I invalid;
-    class S shared;
-    class M modified;
-    linkStyle 0,1,2 stroke:#3984df,stroke-width:2px;
-    linkStyle 3,4,5 stroke:#dc5656,stroke-width:2px;
-```
+![MSI 六种主要状态转换：蓝色为主动申请，红色为被动降级或失效](msi_state_transitions.svg)
 
 蓝色箭头为本核主动申请权限，红色箭头为其他核请求引起的被动降级或失效。箭头表示事务完成后的稳定状态，并非一次时钟内完成的原子跳转。
 
