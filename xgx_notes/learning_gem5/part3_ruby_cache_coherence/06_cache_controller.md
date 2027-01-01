@@ -6,17 +6,7 @@ A、B 都持有 X 的共享副本。A 发起 Store，虽然本地已有数据，
 
 ## 控制器内的数据与控制路径
 
-```mermaid
-flowchart TB
-    R["response_in · 数据与确认"] --> F["按块地址查状态，按事件选择转换"]
-    P["forward_in · 转发与失效"] --> F
-    Q["mandatory_in · 本地请求"] --> F
-    F <--> C["CacheMemory · Entry"]
-    F <--> T["TBEs · 未完成事务"]
-    F --> O["request_out · 发往目录"]
-    F --> D["response_out · 发往目录或其他 L1"]
-    F --> S["Sequencer · 读写完成回调"]
-```
+![L1 控制器的数据与控制路径](images/cache_controller/controller.svg)
 
 | 对象 | 保存什么 | 何时查 |
 |---|---|---|
@@ -27,6 +17,8 @@ flowchart TB
 `getState` 先查有效的 TBE，再查缓存项，两者都缺失时返回 I。逐出路径直接保留缓存项等待确认，因此不能假定每个瞬态都有 TBE。
 
 ## 三个输入端口如何选择事件
+
+![同一行地址如何定位 Entry 和 TBE](images/cache_controller/entry_tbe.svg)
 
 1. [response_in](../../../src/learning_gem5/part3/MSI-cache.sm#L319) 根据 `Sender` 区分目录和其他 L1 的数据，再结合计数区分普通确认和最后一条确认。
 2. [forward_in](../../../src/learning_gem5/part3/MSI-cache.sm#L382) 把目录的请求解码为 `FwdGetS`、`FwdGetM`、`Inv` 或 `PutAck`。
@@ -40,24 +32,15 @@ flowchart TB
 
 在 I 写入时，控制器分配缓存项和 TBE，发送 `GetM`，进入 `IM_AD`。从 S 升级时复用已有缓存项，只分配 TBE，发送同样的请求，进入 `SM_AD`。本实现的升级也要等数据响应。
 
-```mermaid
-stateDiagram-v2
-    I --> IM_AD : Store
-    S --> SM_AD : Store
-    SM_AD --> IM_AD : Inv
-    IM_AD --> IM_A : DataDirAcks
-    SM_AD --> SM_A : DataDirAcks
-    IM_A --> M : LastInvAck
-    SM_A --> M : LastInvAck
-    IM_AD --> M : DataDirNoAcks 或 DataOwner
-    SM_AD --> M : DataDirNoAcks 或 DataOwner
-```
+![写未命中与共享升级如何进入 M](images/cache_controller/write_states.svg)
 
 `_AD` 表示数据尚未到达，可能还需失效确认。`_A` 表示数据已填入，只差确认。若 A 在 `SM_AD` 收到竞争者的 `Inv`，它先向对方确认失效，再转入 `IM_AD` 继续等待自己的写请求。
 
 **写请求何时完成？** 对这两条 GetM 路径，L1 必须收到数据，且所需的 `InvAck` 已全部到齐。若数据已到但还缺确认，就停在 `IM_A` 或 `SM_A`；条件满足后，`externalStoreHit` 调用 Sequencer 的 `writeCallback`，由 Sequencer 完成 CPU 请求。`mandatoryQueue` 先前出队并不代表写入完成。
 
 ## 为什么确认计数会变成负数
+
+![只有一个其他共享者时，数据和确认谁先到？](images/cache_controller/ack_order.svg)
 
 目录在 `Data.Acks` 中给出需要收到的确认总数。其他 L1 直接向请求者发 `InvAck`。两条路径延迟不同，控制器必须处理任意到达顺序。
 

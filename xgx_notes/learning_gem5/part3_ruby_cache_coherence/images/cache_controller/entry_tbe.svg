@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 358" width="1080" height="358" font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif" role="img"><title>同一行地址如何定位 Entry 和 TBE</title>
+<defs>
+<marker id="s2563b5" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#2563b5"/></marker>
+<marker id="e2563b5" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#2563b5"/></marker>
+<marker id="s087654" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#087654"/></marker>
+<marker id="e087654" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#087654"/></marker>
+<marker id="s536880" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#536880"/></marker>
+<marker id="e536880" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#536880"/></marker>
+<marker id="sb84243" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#b84243"/></marker>
+<marker id="eb84243" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#b84243"/></marker>
+<marker id="s975509" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#975509"/></marker>
+<marker id="e975509" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#975509"/></marker>
+</defs>
+<rect x="1" y="1" width="1078" height="356" rx="12" fill="#fff" stroke="#ced9e5"/>
+<text x="32" y="43" fill="#172f4c" font-size="25" font-weight="700" text-anchor="start">同一行地址如何定位 Entry 和 TBE</text>
+<rect x="375.0" y="71" width="330" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="540" y="100" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">行地址 X</text>
+<text x="540" y="123" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">L1 控制器查询 getState()</text>
+<path d="M540 136 V158 H277 V202" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<rect x="47.0" y="203" width="460" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="277" y="232" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">CacheMemory.lookup(X)</text>
+<text x="277" y="255" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">Entry · CacheState、DataBlk</text>
+<text x="397" y="190" fill="#2563b5" font-size="16" font-weight="500" text-anchor="middle">按组和路定位缓存项</text>
+<path d="M540 136 V158 H803 V202" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<rect x="573.0" y="203" width="460" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="803" y="232" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">TBEs.lookup(X)</text>
+<text x="803" y="255" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">TBEState、DataBlk、AcksOutstanding</text>
+<text x="923" y="190" fill="#2563b5" font-size="16" font-weight="500" text-anchor="middle">按行地址跟踪未完成事务</text>
+<text x="540" y="306" fill="#087654" font-size="18" font-weight="700" text-anchor="middle">读状态时优先使用有效 TBE，其次使用有效 Entry，二者均无时返回 I。</text>
+<text x="540" y="334" fill="#536880" font-size="17" font-weight="500" text-anchor="middle">setState() 更新仍有效的两类记录。部分逐出瞬态仅保留 Entry。</text>
+</svg>

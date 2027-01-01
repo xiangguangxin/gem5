@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 482" width="1080" height="482" font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif" role="img"><title>L1 控制器的数据与控制路径</title>
+<defs>
+<marker id="s2563b5" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#2563b5"/></marker>
+<marker id="e2563b5" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#2563b5"/></marker>
+<marker id="s087654" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#087654"/></marker>
+<marker id="e087654" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#087654"/></marker>
+<marker id="s536880" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#536880"/></marker>
+<marker id="e536880" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#536880"/></marker>
+<marker id="sb84243" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#b84243"/></marker>
+<marker id="eb84243" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#b84243"/></marker>
+<marker id="s975509" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#975509"/></marker>
+<marker id="e975509" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#975509"/></marker>
+</defs>
+<rect x="1" y="1" width="1078" height="480" rx="12" fill="#fff" stroke="#ced9e5"/>
+<text x="32" y="43" fill="#172f4c" font-size="25" font-weight="700" text-anchor="start">L1 控制器的数据与控制路径</text>
+<rect x="36.0" y="77" width="286" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="179" y="106" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">response_in</text>
+<text x="179" y="129" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">数据与确认</text>
+<rect x="36.0" y="376" width="286" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="179" y="405" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">request_out</text>
+<text x="179" y="428" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">请求发往目录</text>
+<path d="M179 142 V184" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<path d="M179 355 V375" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e087654)"/>
+<rect x="397.0" y="77" width="286" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="540" y="106" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">forward_in</text>
+<text x="540" y="129" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">转发与失效</text>
+<rect x="397.0" y="376" width="286" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="540" y="405" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">response_out</text>
+<text x="540" y="428" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">响应发往目录或其他 L1</text>
+<path d="M540 142 V184" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<path d="M540 355 V375" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e087654)"/>
+<rect x="758.0" y="77" width="286" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="901" y="106" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">mandatory_in</text>
+<text x="901" y="129" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">本地请求</text>
+<rect x="758.0" y="376" width="286" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="901" y="405" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">Sequencer</text>
+<text x="901" y="428" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">读写完成回调</text>
+<path d="M901 142 V184" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<path d="M901 355 V375" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e087654)"/>
+<rect x="36" y="185" width="1008" height="169" rx="12" fill="#fafcfe" stroke="#aabed4"/>
+<text x="540" y="215" fill="#2563b5" font-size="20" font-weight="700" text-anchor="middle">根据行地址查状态，结合输入事件选择转换并执行动作</text>
+<rect x="131.5" y="275" width="357" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="310" y="304" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">CacheMemory · Entry</text>
+<text x="310" y="327" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">缓存行数据与权限</text>
+<path d="M310 233 V274" stroke="#536880" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s536880)" stroke-dasharray="7 5" marker-end="url(#e536880)"/>
+<rect x="591.5" y="275" width="357" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="770" y="304" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">TBEs</text>
+<text x="770" y="327" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">未完成事务及确认计数</text>
+<path d="M770 233 V274" stroke="#536880" fill="none" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#s536880)" stroke-dasharray="7 5" marker-end="url(#e536880)"/>
+</svg>

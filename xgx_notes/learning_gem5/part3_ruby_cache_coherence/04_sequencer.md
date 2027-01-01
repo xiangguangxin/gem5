@@ -6,17 +6,7 @@
 
 ## 接收、登记与发出
 
-```mermaid
-flowchart TD
-    P["RubyPort 收到 Packet"] --> Q{"makeRequest 有空位？"}
-    Q -->|否| R["BufferFull · 上游保留请求"]
-    Q -->|是| I["insertRequest 按块地址登记"]
-    I --> F{"该行的第一笔请求？"}
-    F -->|是| S["issueRequest → mandatoryQueue"]
-    F -->|否| A["Aliased · 排在同一行的队尾"]
-    S --> Y["向 RubyPort 返回 Issued"]
-    A --> Y
-```
+![Sequencer 如何接收普通可缓存请求](images/sequencer/dispatch.svg)
 
 这张图只涵盖普通可缓存读写。[makeRequest](../../../src/mem/ruby/system/Sequencer.cc#L951) 先检查在途数量，再把 Packet 分类。`primary_type` 保存原访问语义，`secondary_type` 表示交给控制器的操作类型。普通读写的两种类型通常一致。
 
@@ -25,6 +15,8 @@ flowchart TD
 [issueRequest](../../../src/mem/ruby/system/Sequencer.cc#L1090) 构造 RubyRequest，关联原始 Packet，按控制器给出的 mandatoryQueue 延迟入队。普通同地址请求已入表时，内部的 Aliased 会被转换成对外的 Issued。锁定读改写在入表前就可能返回 Aliased，调试时应检查返回位置。
 
 ## 用两读一写追踪请求表
+
+![m_RequestTable 按缓存行地址组织请求](images/sequencer/request_table.svg)
 
 假设行大小为 64 B，三个请求均在第一次回调前被接收，初始为 I，期间没有其他核竞争。
 
@@ -35,6 +27,8 @@ flowchart TD
 | 写 0x1204 | R1、R2、W | 仍等待读返回 |
 | readCallback | W | 先完成两次读，再发出 Store |
 | writeCallback | 空 | 已取得写权限，完成 W |
+
+![同一行的两读一写如何完成](images/sequencer/callbacks.svg)
 
 [readCallback](../../../src/mem/ruby/system/Sequencer.cc#L598) 顺序处理可由本次数据满足的读。遇到写时，`processReadCallback` 重新发出该写并停止本次遍历。此时 X 为 S，L1 发 GetM 申请升级。即使 W 的地址落在刚返回的行内，读权限也不足以执行写。
 

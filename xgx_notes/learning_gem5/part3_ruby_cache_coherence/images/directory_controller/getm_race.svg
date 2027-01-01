@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 828" width="1080" height="828" font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif" role="img"><title>两个 GetM 竞争同一条缓存行</title>
+<defs>
+<marker id="s2563b5" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#2563b5"/></marker>
+<marker id="e2563b5" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#2563b5"/></marker>
+<marker id="s087654" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#087654"/></marker>
+<marker id="e087654" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#087654"/></marker>
+<marker id="s536880" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#536880"/></marker>
+<marker id="e536880" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#536880"/></marker>
+<marker id="sb84243" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#b84243"/></marker>
+<marker id="eb84243" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#b84243"/></marker>
+<marker id="s975509" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#975509"/></marker>
+<marker id="e975509" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#975509"/></marker>
+</defs>
+<rect x="1" y="1" width="1078" height="826" rx="12" fill="#fff" stroke="#ced9e5"/>
+<text x="32" y="43" fill="#172f4c" font-size="25" font-weight="700" text-anchor="start">两个 GetM 竞争同一条缓存行</text>
+<rect x="22.0" y="71" width="226" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="135" y="109" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">L1 A</text>
+<path d="M135 136V770" stroke="#b3c2d6" stroke-width="2" stroke-dasharray="5 6"/>
+<rect x="292.0" y="71" width="226" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="405" y="109" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">目录</text>
+<path d="M405 136V770" stroke="#b3c2d6" stroke-width="2" stroke-dasharray="5 6"/>
+<rect x="562.0" y="71" width="226" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="675" y="109" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">主存</text>
+<path d="M675 136V770" stroke="#b3c2d6" stroke-width="2" stroke-dasharray="5 6"/>
+<rect x="832.0" y="71" width="226" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="945" y="109" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">L1 B</text>
+<path d="M945 136V770" stroke="#b3c2d6" stroke-width="2" stroke-dasharray="5 6"/>
+<rect x="145.0" y="151" width="250" height="27" rx="12" fill="white" stroke="white"/>
+<text x="270.0" y="171" fill="#2563b5" font-size="16" font-weight="600" text-anchor="middle">GetM · A 进入 IM_AD</text>
+<path d="M135 184 H405" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<rect x="415.0" y="214" width="250" height="27" rx="12" fill="white" stroke="white"/>
+<text x="540.0" y="234" fill="#2563b5" font-size="16" font-weight="600" text-anchor="middle">读 X · 目录进入 M_m</text>
+<path d="M405 247 H675" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<rect x="550.0" y="277" width="250" height="27" rx="12" fill="white" stroke="white"/>
+<text x="675.0" y="297" fill="#2563b5" font-size="16" font-weight="600" text-anchor="middle">GetM · B 的请求排队</text>
+<path d="M945 310 H405" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<rect x="415.0" y="340" width="250" height="27" rx="12" fill="white" stroke="white"/>
+<text x="540.0" y="360" fill="#087654" font-size="16" font-weight="600" text-anchor="middle">MemData</text>
+<path d="M675 373 H405" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"  stroke-dasharray="7 5" marker-end="url(#e087654)"/>
+<rect x="145.0" y="403" width="250" height="27" rx="12" fill="white" stroke="white"/>
+<text x="270.0" y="423" fill="#087654" font-size="16" font-weight="600" text-anchor="middle">发出 Data · 目录进入 M</text>
+<path d="M405 436 H135" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"  stroke-dasharray="7 5" marker-end="url(#e087654)"/>
+<rect x="145.0" y="466" width="250" height="27" rx="12" fill="white" stroke="white"/>
+<text x="270.0" y="486" fill="#b84243" font-size="16" font-weight="600" text-anchor="middle">转发 B 的 GetM</text>
+<path d="M405 499 H135" stroke="#b84243" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#eb84243)"/>
+<rect x="278" y="528" width="254" height="39" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="405" y="553" fill="#2563b5" font-size="16" font-weight="600" text-anchor="middle">Owner 改为 B</text>
+<rect x="8" y="591" width="254" height="39" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="135" y="616" fill="#087654" font-size="16" font-weight="600" text-anchor="middle">收到 Data，完成 A 的写</text>
+<rect x="415.0" y="655" width="250" height="27" rx="12" fill="white" stroke="white"/>
+<text x="540.0" y="675" fill="#087654" font-size="16" font-weight="600" text-anchor="middle">交出最新 Data · A 进入 I</text>
+<path d="M135 688 H945" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"  stroke-dasharray="7 5" marker-end="url(#e087654)"/>
+<rect x="818" y="717" width="254" height="39" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="945" y="742" fill="#087654" font-size="16" font-weight="600" text-anchor="middle">DataOwner · B 进入 M</text>
+<text x="540" y="804" fill="#536880" font-size="17" font-weight="500" text-anchor="middle">箭头按发送顺序排列。若转发先到 A，A 暂缓处理它，直到自己的数据返回并完成写入。</text>
+</svg>

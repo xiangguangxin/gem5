@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 464" width="1080" height="464" font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif" role="img"><title>一笔本地消息从入队到出队的路径</title>
+<defs>
+<marker id="s2563b5" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#2563b5"/></marker>
+<marker id="e2563b5" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#2563b5"/></marker>
+<marker id="s087654" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#087654"/></marker>
+<marker id="e087654" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#087654"/></marker>
+<marker id="s536880" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#536880"/></marker>
+<marker id="e536880" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#536880"/></marker>
+<marker id="sb84243" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#b84243"/></marker>
+<marker id="eb84243" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#b84243"/></marker>
+<marker id="s975509" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#975509"/></marker>
+<marker id="e975509" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#975509"/></marker>
+</defs>
+<rect x="1" y="1" width="1078" height="462" rx="12" fill="#fff" stroke="#ced9e5"/>
+<text x="32" y="43" fill="#172f4c" font-size="25" font-weight="700" text-anchor="start">一笔本地消息从入队到出队的路径</text>
+<text x="34" y="78" fill="#536880" font-size="16" font-weight="700" text-anchor="start">构造并登记请求</text>
+<rect x="32.0" y="89" width="292" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="178" y="118" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">CPU Packet</text>
+<text x="178" y="141" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">保留字节地址和长度</text>
+<rect x="394.0" y="89" width="292" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="540" y="118" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">Sequencer</text>
+<text x="540" y="141" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">登记请求并构造 RubyRequest</text>
+<path d="M325 121 H393" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<rect x="756.0" y="89" width="292" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="902" y="118" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">mandatoryQueue.enqueue</text>
+<text x="902" y="141" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">计算 arrival_time，放入堆</text>
+<path d="M687 121 H755" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<text x="34" y="189" fill="#536880" font-size="16" font-weight="700" text-anchor="start">按就绪时间唤醒消费者</text>
+<rect x="32.0" y="200" width="292" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="178" y="229" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">Consumer</text>
+<text x="178" y="252" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">scheduleEventAbsolute</text>
+<rect x="394.0" y="200" width="292" height="64" rx="12" fill="#fff5dc" stroke="#975509"/>
+<text x="540" y="229" fill="#975509" font-size="19" font-weight="700" text-anchor="middle">EventQueue</text>
+<text x="540" y="252" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">对齐控制器时钟边沿</text>
+<path d="M325 232 H393" stroke="#975509" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e975509)"/>
+<rect x="756.0" y="200" width="292" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="902" y="229" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">L1 控制器</text>
+<text x="902" y="252" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">wakeup 扫描输入端口</text>
+<path d="M687 232 H755" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<text x="34" y="300" fill="#536880" font-size="16" font-weight="700" text-anchor="start">队首消息就绪且转换可执行时</text>
+<rect x="32.0" y="311" width="292" height="64" rx="12" fill="#fff5dc" stroke="#975509"/>
+<text x="178" y="340" fill="#975509" font-size="19" font-weight="700" text-anchor="middle">mandatory_in</text>
+<text x="178" y="363" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">isReady(clockEdge())</text>
+<rect x="394.0" y="311" width="292" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="540" y="340" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">peek → trigger</text>
+<text x="540" y="363" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">查看队首并触发协议事件</text>
+<path d="M325 343 H393" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<rect x="756.0" y="311" width="292" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="902" y="340" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">popMandatoryQueue</text>
+<text x="902" y="363" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">调用 dequeue 移除消息</text>
+<path d="M687 343 H755" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e087654)"/>
+<text x="540" y="442" fill="#536880" font-size="17" font-weight="500" text-anchor="middle">控制器取走 RubyRequest 后，Sequencer 仍保留原始请求，等待完成回调。</text>
+</svg>

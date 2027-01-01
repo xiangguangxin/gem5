@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 307" width="1080" height="307" font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif" role="img"><title>队首消息何时可以读取？</title>
+<defs>
+<marker id="s2563b5" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#2563b5"/></marker>
+<marker id="e2563b5" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#2563b5"/></marker>
+<marker id="s087654" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#087654"/></marker>
+<marker id="e087654" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#087654"/></marker>
+<marker id="s536880" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#536880"/></marker>
+<marker id="e536880" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#536880"/></marker>
+<marker id="sb84243" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#b84243"/></marker>
+<marker id="eb84243" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#b84243"/></marker>
+<marker id="s975509" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#975509"/></marker>
+<marker id="e975509" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#975509"/></marker>
+</defs>
+<rect x="1" y="1" width="1078" height="305" rx="12" fill="#fff" stroke="#ced9e5"/>
+<text x="32" y="43" fill="#172f4c" font-size="25" font-weight="700" text-anchor="start">队首消息何时可以读取？</text>
+<text x="35" y="78" fill="#536880" font-size="17" font-weight="500" text-anchor="start">示例采用同一时钟域，入队延迟为 2 周期，出队额度充足且没有其他阻塞。</text>
+<path d="M85 154 H1015" stroke="#536880" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e536880)"/>
+<circle cx="155" cy="154" r="7" fill="#2563b5"/>
+<text x="155" y="131" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">周期 10</text>
+<rect x="14.5" y="190" width="281" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="155" y="219" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">enqueue</text>
+<text x="155" y="242" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">计算就绪周期 12</text>
+<circle cx="465" cy="154" r="7" fill="#975509"/>
+<text x="465" y="131" fill="#975509" font-size="19" font-weight="700" text-anchor="middle">周期 11</text>
+<rect x="324.5" y="190" width="281" height="64" rx="12" fill="#fff5dc" stroke="#975509"/>
+<text x="465" y="219" fill="#975509" font-size="19" font-weight="700" text-anchor="middle">isReady = false</text>
+<text x="465" y="242" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">尚未达到就绪时间</text>
+<circle cx="830" cy="154" r="7" fill="#087654"/>
+<text x="830" y="131" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">周期 12</text>
+<rect x="689.5" y="190" width="281" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="830" y="219" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">isReady = true</text>
+<text x="830" y="242" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">peek 查看，dequeue 移除</text>
+<text x="540" y="287" fill="#536880" font-size="17" font-weight="500" text-anchor="middle">若当前周期已达到出队上限，即使消息已到达，也要等待后续周期。</text>
+</svg>

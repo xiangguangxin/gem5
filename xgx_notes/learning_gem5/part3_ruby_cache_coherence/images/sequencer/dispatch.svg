@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 515" width="1080" height="515" font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif" role="img"><title>Sequencer 如何接收普通可缓存请求</title>
+<defs>
+<marker id="s2563b5" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#2563b5"/></marker>
+<marker id="e2563b5" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#2563b5"/></marker>
+<marker id="s087654" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#087654"/></marker>
+<marker id="e087654" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#087654"/></marker>
+<marker id="s536880" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#536880"/></marker>
+<marker id="e536880" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#536880"/></marker>
+<marker id="sb84243" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#b84243"/></marker>
+<marker id="eb84243" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#b84243"/></marker>
+<marker id="s975509" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#975509"/></marker>
+<marker id="e975509" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#975509"/></marker>
+</defs>
+<rect x="1" y="1" width="1078" height="513" rx="12" fill="#fff" stroke="#ced9e5"/>
+<text x="32" y="43" fill="#172f4c" font-size="25" font-weight="700" text-anchor="start">Sequencer 如何接收普通可缓存请求</text>
+<rect x="137.0" y="77" width="390" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="332" y="106" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">RubyPort 收到 Packet</text>
+<text x="332" y="129" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">makeRequest 检查在途请求是否已满</text>
+<rect x="647.0" y="77" width="366" height="64" rx="12" fill="#fff0ed" stroke="#b84243"/>
+<text x="830" y="106" fill="#b84243" font-size="19" font-weight="700" text-anchor="middle">BufferFull</text>
+<text x="830" y="129" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">上游保留请求，等待重试</text>
+<path d="M528 109 H646" stroke="#b84243" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#eb84243)"/>
+<text x="584" y="98" fill="#b84243" font-size="17" font-weight="500" text-anchor="middle">已满</text>
+<rect x="137.0" y="188" width="390" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="332" y="217" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">insertRequest</text>
+<text x="332" y="240" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">按行地址登记，判断是否为首笔请求</text>
+<path d="M332 142 V187" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<text x="387" y="170" fill="#2563b5" font-size="17" font-weight="500" text-anchor="middle">有空位</text>
+<rect x="137.0" y="307" width="390" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="332" y="336" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">issueRequest</text>
+<text x="332" y="359" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">构造 RubyRequest，放入 mandatoryQueue</text>
+<rect x="647.0" y="307" width="366" height="64" rx="12" fill="#fff5dc" stroke="#975509"/>
+<text x="830" y="336" fill="#975509" font-size="19" font-weight="700" text-anchor="middle">Aliased</text>
+<text x="830" y="359" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">追加到同一行的队尾，暂不发出</text>
+<path d="M332 253 V306" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<text x="372" y="284" fill="#2563b5" font-size="17" font-weight="500" text-anchor="middle">首笔</text>
+<path d="M528 220 H830 V306" stroke="#975509" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e975509)"/>
+<text x="677" y="209" fill="#975509" font-size="17" font-weight="500" text-anchor="middle">同一行已有请求</text>
+<rect x="232.0" y="416" width="616" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="540" y="445" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">向 RubyPort 返回 Issued</text>
+<text x="540" y="468" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">请求已被接收，操作完成仍需等待回调</text>
+<path d="M332 372 V415" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e087654)"/>
+<path d="M830 372 V415" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e087654)"/>
+</svg>

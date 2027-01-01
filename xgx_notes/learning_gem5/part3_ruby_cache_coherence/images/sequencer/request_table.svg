@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 344" width="1080" height="344" font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif" role="img"><title>m_RequestTable 按缓存行地址组织请求</title>
+<defs>
+<marker id="s2563b5" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#2563b5"/></marker>
+<marker id="e2563b5" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#2563b5"/></marker>
+<marker id="s087654" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#087654"/></marker>
+<marker id="e087654" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#087654"/></marker>
+<marker id="s536880" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#536880"/></marker>
+<marker id="e536880" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#536880"/></marker>
+<marker id="sb84243" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#b84243"/></marker>
+<marker id="eb84243" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#b84243"/></marker>
+<marker id="s975509" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#975509"/></marker>
+<marker id="e975509" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#975509"/></marker>
+</defs>
+<rect x="1" y="1" width="1078" height="342" rx="12" fill="#fff" stroke="#ced9e5"/>
+<text x="32" y="43" fill="#172f4c" font-size="25" font-weight="700" text-anchor="start">m_RequestTable 按缓存行地址组织请求</text>
+<rect x="32.0" y="105" width="270" height="64" rx="12" fill="#f2f5f9" stroke="#536880"/>
+<text x="167" y="134" fill="#536880" font-size="19" font-weight="700" text-anchor="middle">行地址 0x1200</text>
+<text x="167" y="157" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">64 B 对齐的键</text>
+<path d="M303 137 H361" stroke="#2563b5" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e2563b5)"/>
+<rect x="362" y="67" width="683" height="140" rx="12" fill="#fafcfe" stroke="#d3deea"/>
+<text x="382" y="95" fill="#536880" font-size="17" font-weight="700" text-anchor="start">list&lt;SequencerRequest&gt;     ·     从队首到队尾</text>
+<rect x="379.5" y="117" width="187" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="473" y="146" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">R1   0x1200</text>
+<text x="473" y="169" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">读请求</text>
+<rect x="609.5" y="117" width="187" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="703" y="146" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">R2   0x1208</text>
+<text x="703" y="169" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">读请求</text>
+<path d="M568 149 h40" stroke="#536880" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e536880)"/>
+<rect x="839.5" y="117" width="187" height="64" rx="12" fill="#fff5dc" stroke="#975509"/>
+<text x="933" y="146" fill="#975509" font-size="19" font-weight="700" text-anchor="middle">W   0x1204</text>
+<text x="933" y="169" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">写请求</text>
+<path d="M798 149 h40" stroke="#536880" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e536880)"/>
+<text x="540" y="248" fill="#536880" font-size="17" font-weight="500" text-anchor="middle">每个条目保留原始 Packet、请求类型、协议类型和登记周期。</text>
+<rect x="32" y="270" width="1016" height="50" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="540" y="302" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">示例中仅有这三笔未完成操作，m_outstanding_count 为 3。</text>
+</svg>

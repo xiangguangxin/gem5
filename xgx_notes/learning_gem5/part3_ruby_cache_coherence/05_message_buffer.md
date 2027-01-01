@@ -10,17 +10,7 @@
 
 以教学 MSI 的 CPU 请求为例。`mandatoryQueue` 保存的是 `RubyRequest`，不是 `SequencerRequest`；后者保存在 Sequencer 的请求表中，用于跟踪等待回复的 CPU 请求。
 
-```text
-CPU Packet
-  └─ Sequencer：记录未完成请求，构造 RubyRequest
-       └─ mandatoryQueue.enqueue(RubyRequest, 当前 Tick, 延迟, ...)
-            ├─ 计算 arrival_time，放入 m_prio_heap
-            └─ 通知 Consumer：scheduleEventAbsolute(arrival_time)
-                 └─ 对齐 L1 控制器时钟边沿，安排 wakeup 事件
-                      └─ mandatory_in.isReady(clockEdge())
-                           └─ peek 读取队首 → trigger 协议转换
-                                └─ 可处理时执行动作，popMandatoryQueue 调用 dequeue
-```
+![一笔本地消息从入队到出队的路径](images/message_buffer/lifecycle.svg)
 
 1. **入队。** `enqueue` 计算消息最早可出队的 `arrival_time`。普通情况下是 `current_time + delta`；开启随机化时按随机分支计算。这里 `delta` 的单位是 Tick，SLICC 的 `enqueue(..., 1)` 则先把一个控制器周期换算为 Tick。
 2. **排队与预约。** 缓冲区把 `MsgPtr` 放进 `m_prio_heap`，再调用 `m_consumer->scheduleEventAbsolute(arrival_time)`。消费者把时间向上对齐到自己的时钟边沿，在 gem5 EventQueue 安排事件；到时调用控制器的 `wakeup()`。
@@ -42,20 +32,13 @@ CPU Packet
 | `m_max_size`、`m_stall_map_size` | 容量和计数 | 有限容量时，正常堆与阻塞表中的消息一起占槽；暂缓入队的消息尚未占正式队列槽位。 |
 | `m_last_arrival_time`、`m_msg_counter` | 时间和序号 | 用于有序检查、同时间消息排序；其他计数成员记录每周期入队、出队和容量可见性。 |
 
-```text
-deferEnqueueingMessage ──→ m_deferred_msg_map[地址]
-                               │ enqueueDeferredMessages
-                               ▼
-enqueue ─────────────────→ m_prio_heap ──→ peek / dequeue
-                               │  ▲
-                  stallMessage │  │ reanalyzeMessages
-                               ▼  │
-                         m_stall_msg_map[地址]
-```
+![MessageBuffer 的三处消息存储](images/message_buffer/storage.svg)
 
 `std::vector` 在这里被当作**优先堆**使用，并非按插入顺序遍历的普通数组。队首是最早可处理的消息。`isEmpty()` 只检查这个堆，不能据此断言另外两张表也为空。
 
 ## 时间、顺序和容量
+
+![队首消息何时可以读取？](images/message_buffer/timing.svg)
 
 | 配置或接口 | 实际含义 |
 |---|---|

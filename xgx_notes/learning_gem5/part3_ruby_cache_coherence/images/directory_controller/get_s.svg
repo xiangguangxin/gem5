@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 464" width="1080" height="464" font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif" role="img"><title>GetS 的数据从哪里来？</title>
+<defs>
+<marker id="s2563b5" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#2563b5"/></marker>
+<marker id="e2563b5" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#2563b5"/></marker>
+<marker id="s087654" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#087654"/></marker>
+<marker id="e087654" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#087654"/></marker>
+<marker id="s536880" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#536880"/></marker>
+<marker id="e536880" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#536880"/></marker>
+<marker id="sb84243" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#b84243"/></marker>
+<marker id="eb84243" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#b84243"/></marker>
+<marker id="s975509" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#975509"/></marker>
+<marker id="e975509" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#975509"/></marker>
+</defs>
+<rect x="1" y="1" width="1078" height="462" rx="12" fill="#fff" stroke="#ced9e5"/>
+<text x="32" y="43" fill="#172f4c" font-size="25" font-weight="700" text-anchor="start">GetS 的数据从哪里来？</text>
+<text x="34" y="78" fill="#536880" font-size="16" font-weight="700" text-anchor="start">目录为 I 或 S</text>
+<rect x="32.0" y="89" width="292" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="178" y="118" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">读内存</text>
+<text x="178" y="141" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">登记请求者，进入 S_m</text>
+<rect x="394.0" y="89" width="292" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="540" y="118" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">MemData</text>
+<text x="540" y="141" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">内存返回最新行</text>
+<path d="M325 121 H393" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e087654)"/>
+<rect x="756.0" y="89" width="292" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="902" y="118" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">目录进入 S</text>
+<text x="902" y="141" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">向请求者发送 Data</text>
+<path d="M687 121 H755" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e087654)"/>
+<text x="34" y="189" fill="#536880" font-size="16" font-weight="700" text-anchor="start">目录为 M · 请求者路径</text>
+<rect x="32.0" y="200" width="292" height="64" rx="12" fill="#fff0ed" stroke="#b84243"/>
+<text x="178" y="229" fill="#b84243" font-size="19" font-weight="700" text-anchor="middle">转发 GetS</text>
+<text x="178" y="252" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">目录进入 S_D</text>
+<rect x="394.0" y="200" width="292" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="540" y="229" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">旧 Owner 降级</text>
+<text x="540" y="252" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">分别向请求者和目录发送 Data</text>
+<path d="M325 232 H393" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e087654)"/>
+<rect x="756.0" y="200" width="292" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="902" y="229" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">请求者收到 Data</text>
+<text x="902" y="252" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">读完成，L1 进入 S</text>
+<path d="M687 232 H755" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e087654)"/>
+<text x="34" y="300" fill="#536880" font-size="16" font-weight="700" text-anchor="start">目录为 M · 同一次转发的写回路径</text>
+<rect x="32.0" y="311" width="292" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="178" y="340" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">目录收到 Data</text>
+<text x="178" y="363" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">旧 Owner 提供最新行</text>
+<rect x="394.0" y="311" width="292" height="64" rx="12" fill="#fff5dc" stroke="#975509"/>
+<text x="540" y="340" fill="#975509" font-size="19" font-weight="700" text-anchor="middle">写回内存</text>
+<text x="540" y="363" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">目录进入 SS_m</text>
+<path d="M325 343 H393" stroke="#975509" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e975509)"/>
+<rect x="756.0" y="311" width="292" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="902" y="340" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">收到 MemAck</text>
+<text x="902" y="363" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">目录恢复到 S</text>
+<path d="M687 343 H755" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e087654)"/>
+<text x="540" y="442" fill="#536880" font-size="17" font-weight="500" text-anchor="middle">旧 Owner 发出的两份数据各有用途。读请求完成时，目录可能仍在等待内存确认。</text>
+</svg>

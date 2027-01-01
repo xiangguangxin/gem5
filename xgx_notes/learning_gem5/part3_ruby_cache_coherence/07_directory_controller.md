@@ -6,6 +6,8 @@
 
 ## 目录项记录哪些信息
 
+![DirectoryMemory 如何记录同一行的持有者](images/directory_controller/directory_entry.svg)
+
 [DirectoryMemory](../../../src/mem/ruby/structures/DirectoryMemory.hh) 按块地址管理目录项。每项包含 `DirState`、`Sharers` 和 `Owner`。后两个字段都用 `NetDest` 表示，可直接用作消息目的地。目录稳定在 M 时，Owner 集合恰有一个成员。
 
 与 L1 的 [TBE](06_cache_controller.md) 不同，这个教学版目录控制器**没有单独的事务表**：等待内存数据、旧 Owner 数据或写回确认时，进度体现在同一目录项的瞬态 `DirState` 中。目录项按需分配；即使尚未分配，`getState` 也把该行视为 I。
@@ -30,16 +32,7 @@
 
 ## 读请求如何取回数据
 
-```mermaid
-flowchart TD
-    G["收到 GetS"] --> Q{"目录状态"}
-    Q -->|I 或 S| R["读内存，登记请求者 · S_m"]
-    R -->|MemData| A["向请求者发 Data · S"]
-    Q -->|M| F["转发给旧 Owner · S_D"]
-    F --> B["旧 Owner 向请求者发 Data"]
-    F -->|旧 Owner 同时向目录发 Data| W["写回内存 · SS_m"]
-    W -->|MemAck| E["内存已更新 · S"]
-```
+![GetS 的数据从哪里来？](images/directory_controller/get_s.svg)
 
 在 M 收到 GetS 时，目录先用旧 Owner 作为转发目标，再把请求者和旧 Owner 加入 Sharers，清空 Owner。此时请求者可以直接从旧 Owner 得到数据。目录还要等自己的那份数据和内存写确认，期间同一行的新 GetS/GetM 暂停。
 
@@ -55,6 +48,8 @@ A 持有 M，X 的最新值为 1，内存还是 0。B 读 X 后，A 降为 S。�
 
 ## 写请求如何排除其他副本
 
+![目录如何处理 GetM？](images/directory_controller/get_m.svg)
+
 | 初态 | 目录处理 GetM 的动作 | 请求者接下来等什么 |
 |---|---|---|
 | I | 读内存，先登记请求者为 Owner，进入 `M_m` | 目录返回数据 |
@@ -68,6 +63,8 @@ S 路径的动作顺序决定了确认计数。移除请求者可以避免它向
 ## 竞争示例 · 两个 GetM 先后到达
 
 假设目录起初为 I，先处理 A 的 GetM，再收到 B 的 GetM。
+
+![两个 GetM 竞争同一条缓存行](images/directory_controller/getm_race.svg)
 
 1. 目录登记 A，进入 `M_m`。B 的请求留在请求队列中。
 2. `memQueue_in` 收到内存数据。目录向 A 发送 Data，进入 M。

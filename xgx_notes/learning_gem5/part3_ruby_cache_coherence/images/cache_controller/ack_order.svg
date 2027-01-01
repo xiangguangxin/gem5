@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 353" width="1080" height="353" font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif" role="img"><title>只有一个其他共享者时，数据和确认谁先到？</title>
+<defs>
+<marker id="s2563b5" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#2563b5"/></marker>
+<marker id="e2563b5" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#2563b5"/></marker>
+<marker id="s087654" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#087654"/></marker>
+<marker id="e087654" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#087654"/></marker>
+<marker id="s536880" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#536880"/></marker>
+<marker id="e536880" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#536880"/></marker>
+<marker id="sb84243" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#b84243"/></marker>
+<marker id="eb84243" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#b84243"/></marker>
+<marker id="s975509" markerWidth="10" markerHeight="10" refX="0" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M10 0L0 5L10 10Z" fill="#975509"/></marker>
+<marker id="e975509" markerWidth="10" markerHeight="10" refX="10" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#975509"/></marker>
+</defs>
+<rect x="1" y="1" width="1078" height="351" rx="12" fill="#fff" stroke="#ced9e5"/>
+<text x="32" y="43" fill="#172f4c" font-size="25" font-weight="700" text-anchor="start">只有一个其他共享者时，数据和确认谁先到？</text>
+<text x="34" y="78" fill="#536880" font-size="16" font-weight="700" text-anchor="start">数据先到</text>
+<rect x="32.0" y="89" width="292" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="178" y="118" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">SM_AD · 初值 0</text>
+<text x="178" y="141" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">等待 Data 与确认</text>
+<rect x="394.0" y="89" width="292" height="64" rx="12" fill="#fff5dc" stroke="#975509"/>
+<text x="540" y="118" fill="#975509" font-size="19" font-weight="700" text-anchor="middle">Data · Acks = 1</text>
+<text x="540" y="141" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">进入 SM_A，仍缺 1 个确认</text>
+<path d="M325 121 H393" stroke="#975509" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e975509)"/>
+<rect x="756.0" y="89" width="292" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="902" y="118" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">LastInvAck</text>
+<text x="902" y="141" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">释放 TBE，进入 M</text>
+<path d="M687 121 H755" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e087654)"/>
+<text x="34" y="189" fill="#536880" font-size="16" font-weight="700" text-anchor="start">确认先到</text>
+<rect x="32.0" y="200" width="292" height="64" rx="12" fill="#eaf3ff" stroke="#2563b5"/>
+<text x="178" y="229" fill="#2563b5" font-size="19" font-weight="700" text-anchor="middle">SM_AD · 初值 0</text>
+<text x="178" y="252" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">等待 Data 与确认</text>
+<rect x="394.0" y="200" width="292" height="64" rx="12" fill="#fff5dc" stroke="#975509"/>
+<text x="540" y="229" fill="#975509" font-size="19" font-weight="700" text-anchor="middle">InvAck · 计数 −1</text>
+<text x="540" y="252" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">仍在 SM_AD，等待数据</text>
+<path d="M325 232 H393" stroke="#975509" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e975509)"/>
+<rect x="756.0" y="200" width="292" height="64" rx="12" fill="#e3f7ef" stroke="#087654"/>
+<text x="902" y="229" fill="#087654" font-size="19" font-weight="700" text-anchor="middle">DataDirNoAcks</text>
+<text x="902" y="252" fill="#344861" font-size="15" font-weight="500" text-anchor="middle">1 + (−1) = 0，进入 M</text>
+<path d="M687 232 H755" stroke="#087654" fill="none" stroke-width="2.4" stroke-linejoin="round"   marker-end="url(#e087654)"/>
+<text x="540" y="331" fill="#536880" font-size="17" font-weight="500" text-anchor="middle">两条路径都要求数据已到且所有必要确认已收齐。</text>
+</svg>
