@@ -286,6 +286,60 @@ mandatory_in
 
 不过，`m_prio_heap` 是 `MessageBuffer` 的内部实现细节，SLICC controller 通过 `isReady()`、`peek()` 和 `dequeue()` 这些抽象接口访问消息，而不是直接操作该成员。
 
+#### `mandatory_in` 到底是什么？
+
+`mandatory_in` 是 L1 cache controller 在 SLICC 协议中声明的输入端口名称。它不是一个独立的 C++ 类，也不是另一个消息队列，而是 controller 侧读取 `mandatoryQueue` 的接口。
+
+```slicc
+in_port(mandatory_in, RubyRequest, mandatoryQueue)
+```
+
+这条声明可以拆成三部分：
+
+```text
+mandatory_in   = 输入端口的名字
+RubyRequest    = 该端口接收的消息类型
+mandatoryQueue = 该端口绑定的 MessageBuffer
+```
+
+因此，完整的数据路径是：
+
+```text
+Sequencer
+    ↓ enqueue(RubyRequest)
+mandatoryQueue（MessageBuffer）
+    ↓
+mandatory_in（L1 controller 输入端口）
+    ↓
+L1 controller 状态机
+```
+
+L1 controller 通过 `mandatory_in` 检查和处理请求：
+
+```slicc
+if (mandatory_in.isReady(clockEdge())) {
+    peek(mandatory_in, RubyRequest) {
+        // 查看队首 RubyRequest
+    }
+
+    mandatory_in.dequeue(clockEdge());
+}
+```
+
+这里的三个操作分别表示：
+
+- `isReady()`：判断队首消息是否已经到达可处理时间；
+- `peek()`：查看队首消息，但不从队列中删除；
+- `dequeue()`：请求处理完成后删除队首消息。
+
+因此，`mandatory_in` 可以理解为 L1 controller 的“消息输入接口”，而不是消息本身：
+
+```text
+mandatoryQueue = 存储 RubyRequest 的队列
+mandatory_in   = L1 controller 读取该队列的接口
+RubyRequest    = 队列中传递的消息
+```
+
 ### 完成回调
 
 ```cpp
