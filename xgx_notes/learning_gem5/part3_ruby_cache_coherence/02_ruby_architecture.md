@@ -117,6 +117,138 @@ RubySystem
 | [目录控制器](../../../src/learning_gem5/part3/MSI-dir.sm) | `directory` 及网络、内存侧队列 | `getDirectoryEntry()`、`setState()`；`sendMemRead`、`sendFwdGetS`、`sendInvToSharers` | 根据目录项选择数据来源并协调权限转移 |
 | [目录项 Entry](../../../src/learning_gem5/part3/MSI-dir.sm#L129) | `DirState`、`Sharers`、`Owner` | 由 `getDirectoryEntry()` 查找或按需分配，控制器动作更新共享者和持有者 | 记录一条缓存行由谁共享、由谁独占持有 |
 
+### CacheMemory 的主要成员和方法
+
+[`CacheMemory`](../../../src/mem/ruby/structures/CacheMemory.hh) 是 Ruby cache 的 C++ 存储结构。它保存某个 cache controller 本地的缓存项，而不是负责决定 MSI/MESI 状态转换的协议状态机。
+
+主要成员包括：
+
+```cpp
+std::unordered_map<Addr, int> m_tag_index;
+std::vector<std::vector<AbstractCacheEntry*> > m_cache;
+replacement_policy::Base *m_replacementPolicy_ptr;
+BankedArray dataArray;
+BankedArray tagArray;
+int m_cache_size;
+int m_cache_num_sets;
+int m_cache_assoc;
+int m_block_size;
+std::vector<std::vector<ReplData> > replacement_data;
+```
+
+- `m_tag_index`：把 cache line 地址映射到 cache 中的位置；
+- `m_cache`：按 set 和 way 保存 `AbstractCacheEntry`；
+- `m_replacementPolicy_ptr`：替换策略，例如 LRU 或 TreePLRU；
+- `dataArray` / `tagArray`：模拟数据阵列和标签阵列访问；
+- `m_cache_size`、`m_cache_num_sets`、`m_cache_assoc`、`m_block_size`：描述 cache 容量、组数、相联度和块大小；
+- `replacement_data`：保存每个 cache entry 的替换策略元数据。
+
+主要方法包括：
+
+```cpp
+tryCacheAccess(address, type, data_ptr)
+testCacheAccess(address, type, data_ptr)
+isTagPresent(address)
+cacheAvail(address)
+lookup(address)
+allocate(address, new_entry)
+deallocate(address)
+cacheProbe(address)
+setMRU(address)
+setLocked(address, context)
+clearLocked(address)
+isLocked(address, context)
+```
+
+- `tryCacheAccess()`：执行完整 cache access，判断命中并返回数据块；
+- `testCacheAccess()`：进行较轻量的访问检查；
+- `isTagPresent()`：检查 cache line 是否存在；
+- `cacheAvail()`：检查是否有可用 entry；
+- `lookup()`：查找地址对应的 `AbstractCacheEntry`；
+- `allocate()` / `deallocate()`：分配或释放 cache entry；
+- `cacheProbe()`：找出发生冲突时可能被替换的 cache line；
+- `setMRU()`：更新最近使用信息；
+- `setLocked()`、`clearLocked()`、`isLocked()`：管理原子访问所需的 cache line 锁。
+
+典型的 L1 查询路径是：
+
+```text
+L1 Controller
+    ↓ lookup(address)
+CacheMemory
+    ↓
+AbstractCacheEntry
+    ├── cache line data
+    └── coherence state
+```
+
+### DirectoryMemory 的主要成员和方法
+
+[`DirectoryMemory`](../../../src/mem/ruby/structures/DirectoryMemory.hh) 是目录控制器使用的 C++ 存储结构。它保存每条 cache line 的目录项，例如共享者集合、owner 和目录状态；通常不保存完整的 cache line 数据。
+
+主要成员包括：
+
+```cpp
+AbstractCacheEntry **m_entries;
+uint64_t m_size_bytes;
+uint64_t m_size_bits;
+uint64_t m_num_entries;
+uint32_t m_block_size;
+const AddrRangeList addrRanges;
+RubySystem *m_ruby_system;
+```
+
+- `m_entries`：保存目录项数组；
+- `m_size_bytes` / `m_size_bits`：描述目录覆盖的地址空间和索引位数；
+- `m_num_entries`：目录项数量；
+- `m_block_size`：目录按什么 cache block 粒度索引；
+- `addrRanges`：目录负责响应的地址范围；
+- `m_ruby_system`：所属的 `RubySystem`。
+
+主要方法包括：
+
+```cpp
+mapAddressToLocalIdx(address)
+isPresent(address)
+lookup(address)
+allocate(address, new_entry)
+deallocate(address)
+recordRequestType(requestType)
+print(out)
+```
+
+- `mapAddressToLocalIdx()`：把物理地址转换成目录数组中的本地索引；
+- `isPresent()`：检查地址对应的目录项是否存在；
+- `lookup()`：查找目录项；
+- `allocate()` / `deallocate()`：分配或释放目录项；
+- `recordRequestType()`：记录目录请求类型，用于统计；
+- `print()`：输出目录内容，用于调试。
+
+目录查询路径是：
+
+```text
+Directory Controller
+    ↓ lookup(address)
+DirectoryMemory
+    ↓
+Directory Entry
+    ├── directory state
+    ├── sharers
+    └── owner
+```
+
+### CacheMemory 与 DirectoryMemory 的区别
+
+| 项目 | `CacheMemory` | `DirectoryMemory` |
+|---|---|---|
+| 所属控制器 | L1/L2 cache controller | Directory controller |
+| 保存内容 | 本地缓存数据、tag 和权限状态 | sharers、owner 和目录状态 |
+| 是否保存完整数据 | 是 | 通常否 |
+| 主要索引 | cache set + way + tag | 地址映射到 directory index |
+| 核心问题 | “我本地有没有这条 line，能否访问？” | “全系统谁持有这条 line，写请求要通知谁？” |
+
+两者都由 SLICC controller 使用，但它们本身是 C++ 实现的存储结构；SLICC 主要描述 controller 的 coherence 状态机和访问动作。
+
 **Sequencer 请求表和 TBE 为什么同时存在？** 前者回答“还有哪些 CPU 操作需要返回结果”，后者回答“这条缓存行的协议事务还缺什么条件”。多笔操作可以等待同一行的同一次取数，两个表的条目数因此可以不同。
 
 ### 3.3 Entry 和 TBE 都有状态字段，控制器读哪一个？
