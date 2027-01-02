@@ -1,0 +1,13 @@
+{
+  "name": "openas-class-explorer",
+  "private": true,
+  "type": "module",
+  "scripts": {"build": "node build.mjs"},
+  "dependencies": {
+    "@xyflow/react": "12.8.5",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "elkjs": "0.9.3"
+  },
+  "devDependencies": {"esbuild": "0.25.5"}
+}
