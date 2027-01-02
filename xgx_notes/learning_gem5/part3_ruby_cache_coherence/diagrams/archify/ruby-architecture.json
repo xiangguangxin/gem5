@@ -1,0 +1,790 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "gem5 Ruby 整体架构",
+    "subtitle": "目录式缓存一致性 · 基于教学 MSI 源码",
+    "locale": "zh-CN",
+    "output": "ruby-architecture.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/xiangguangxin/gem5",
+      "revision": "b10cf954569f6414f303da3e8e25e450941788bd",
+      "provider": "github",
+      "link_mode": "web"
+    },
+    "views": [
+      {
+        "id": "local",
+        "label": "本地读命中",
+        "focus": [
+          "cpu",
+          "sequencer",
+          "mandatory",
+          "cache",
+          "data"
+        ],
+        "note": "本地已有读权限，L1 回调 Sequencer，不进入消息网络。"
+      },
+      {
+        "id": "miss",
+        "label": "读未命中 / 主存取数",
+        "focus": [
+          "cpu",
+          "sequencer",
+          "mandatory",
+          "cache",
+          "tbe",
+          "network",
+          "dir",
+          "directory",
+          "memoryQueues",
+          "memory"
+        ],
+        "note": "目录没有有效缓存持有者时，由主存提供整行数据。"
+      },
+      {
+        "id": "remote",
+        "label": "远端缓存提供数据",
+        "focus": [
+          "cache",
+          "network",
+          "other",
+          "dir",
+          "directory",
+          "tbe"
+        ],
+        "note": "目录发现 Owner 持有 M 时，转发请求；数据可由远端 L1 直接发送给请求 L1。"
+      }
+    ]
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "components": [
+    {
+      "id": "cpu",
+      "type": "external",
+      "label": "CPU",
+      "sublabel": "发起取指与访存",
+      "row": 0,
+      "col": 1,
+      "detail": "经 RubyPort 提交 Packet；保留字节地址、访问类型和长度。",
+      "sources": [
+        {
+          "path": "src/mem/ruby/system/RubyPort.cc",
+          "line": 249,
+          "end_line": 308,
+          "label": "CPU 端口请求入口"
+        }
+      ]
+    },
+    {
+      "id": "dmaDevice",
+      "type": "external",
+      "label": "DMA 设备",
+      "sublabel": "可选",
+      "row": 0,
+      "col": 3,
+      "detail": "通用 Ruby 系统可能配置一致性 DMA；教学 MSI 双核配置无 DMA 控制器。",
+      "sources": [
+        {
+          "path": "src/mem/ruby/system/DMASequencer.cc",
+          "line": 140,
+          "end_line": 165,
+          "label": "DMA 请求入队"
+        },
+        {
+          "path": "configs/learning_gem5/part3/msi_caches.py",
+          "line": 74,
+          "end_line": 101,
+          "label": "教学双核配置"
+        }
+      ]
+    },
+    {
+      "id": "sequencer",
+      "type": "backend",
+      "label": "RubyPort / Sequencer",
+      "sublabel": "入口与未完成请求",
+      "row": 1,
+      "col": 1,
+      "detail": "RubyPort 管理端口和重试；Sequencer 按缓存行登记原始 Packet，发出 RubyRequest，完成时返回字节数据。",
+      "sources": [
+        {
+          "path": "src/mem/ruby/system/RubyPort.cc",
+          "line": 249,
+          "end_line": 308,
+          "label": "RubyPort 接收请求"
+        },
+        {
+          "path": "src/mem/ruby/system/Sequencer.hh",
+          "line": 244,
+          "end_line": 244,
+          "label": "m_RequestTable"
+        },
+        {
+          "path": "src/mem/ruby/system/Sequencer.cc",
+          "line": 1090,
+          "end_line": 1177,
+          "label": "issueRequest"
+        }
+      ]
+    },
+    {
+      "id": "mandatory",
+      "type": "messagebus",
+      "label": "mandatoryQueue",
+      "sublabel": "本地 MessageBuffer",
+      "row": 2,
+      "col": 1,
+      "detail": "保存待 L1 处理的 RubyRequest；只有就绪且控制器执行出队动作后才被移除，不属于 Ruby 网络 VNet。",
+      "sources": [
+        {
+          "path": "configs/learning_gem5/part3/msi_caches.py",
+          "line": 158,
+          "end_line": 177,
+          "label": "队列配置"
+        },
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 409,
+          "end_line": 438,
+          "label": "mandatory_in"
+        }
+      ]
+    },
+    {
+      "id": "cache",
+      "type": "backend",
+      "label": "L1 缓存控制器",
+      "sublabel": "SLICC 生成状态机",
+      "row": 3,
+      "col": 1,
+      "detail": "教学 MSI 每核一个统一 L1，检查 cacheMemory 与 TBE，执行 Load / Store、GetS / GetM、缓存填充及完成回调。",
+      "sources": [
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 44,
+          "end_line": 72,
+          "label": "控制器接口"
+        },
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 409,
+          "end_line": 438,
+          "label": "CPU 请求输入"
+        },
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 468,
+          "end_line": 493,
+          "label": "请求协议动作"
+        }
+      ]
+    },
+    {
+      "id": "data",
+      "type": "database",
+      "label": "CacheMemory",
+      "sublabel": "缓存行数据与状态",
+      "row": 3,
+      "col": 0,
+      "detail": "使用按组、路组织的 Entry，教学 MSI Entry 保存 CacheState、DataBlk；访问权限由协议状态决定。",
+      "sources": [
+        {
+          "path": "src/mem/ruby/structures/CacheMemory.hh",
+          "line": 182,
+          "end_line": 182,
+          "label": "缓存项数组"
+        },
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 155,
+          "end_line": 161,
+          "label": "Entry"
+        }
+      ]
+    },
+    {
+      "id": "tbe",
+      "type": "database",
+      "label": "TBETable / TBE",
+      "sublabel": "未完成协议事务",
+      "row": 3,
+      "col": 2,
+      "detail": "按缓存行索引瞬态事务，记录 TBEState、DataBlk、AcksOutstanding；与 Sequencer 的 CPU 请求表不同。",
+      "sources": [
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 163,
+          "end_line": 186,
+          "label": "TBE 字段与表"
+        },
+        {
+          "path": "src/mem/ruby/structures/TBETable.hh",
+          "line": 57,
+          "end_line": 88,
+          "label": "事务表"
+        }
+      ]
+    },
+    {
+      "id": "dma",
+      "type": "backend",
+      "label": "DMASequencer / Controller",
+      "sublabel": "可选 DMA 接入",
+      "row": 3,
+      "col": 3,
+      "detail": "DMASequencer 构造请求并送本地控制器；网络连接及协议行为由具体配置决定。",
+      "sources": [
+        {
+          "path": "src/mem/ruby/system/DMASequencer.cc",
+          "line": 140,
+          "end_line": 165,
+          "label": "请求入队"
+        },
+        {
+          "path": "configs/learning_gem5/part3/msi_caches.py",
+          "line": 74,
+          "end_line": 101,
+          "label": "教学配置未启用"
+        }
+      ]
+    },
+    {
+      "id": "network",
+      "type": "messagebus",
+      "label": "Ruby 消息网络",
+      "sublabel": "SimpleNetwork / Garnet",
+      "row": 4,
+      "col": 1,
+      "detail": "网络运送控制器消息并按节点及 VNet 登记队列。教学 MSI 使用 SimpleNetwork、3 个 VNet；Garnet 是可选细粒度互连模型。",
+      "sources": [
+        {
+          "path": "configs/learning_gem5/part3/msi_caches.py",
+          "line": 61,
+          "end_line": 67,
+          "label": "3 个 VNet"
+        },
+        {
+          "path": "configs/learning_gem5/part3/msi_caches.py",
+          "line": 223,
+          "end_line": 223,
+          "label": "MyNetwork"
+        },
+        {
+          "path": "src/mem/ruby/network/Network.cc",
+          "line": 211,
+          "end_line": 236,
+          "label": "登记网络队列"
+        }
+      ]
+    },
+    {
+      "id": "other",
+      "type": "backend",
+      "label": "其他缓存控制器",
+      "sublabel": "另一 L1 / 可选 L2、L3",
+      "row": 4,
+      "col": 0,
+      "detail": "教学双核的另一 L1 可直接发送 Data 或 InvAck 给请求者；L2/L3 仅为通用拓扑的可选层级。",
+      "sources": [
+        {
+          "path": "configs/learning_gem5/part3/msi_caches.py",
+          "line": 74,
+          "end_line": 101,
+          "label": "每核 L1"
+        },
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 58,
+          "end_line": 69,
+          "label": "网络队列"
+        },
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 468,
+          "end_line": 493,
+          "label": "GetS/GetM"
+        }
+      ]
+    },
+    {
+      "id": "dir",
+      "type": "backend",
+      "label": "目录控制器",
+      "sublabel": "协调共享与独占权限",
+      "row": 5,
+      "col": 1,
+      "detail": "查询目录项后按协议选择主存取数、转发给 Owner、向 Sharers 发失效；目录不是每次访问都经过的节点。",
+      "sources": [
+        {
+          "path": "src/learning_gem5/part3/MSI-dir.sm",
+          "line": 47,
+          "end_line": 81,
+          "label": "目录接口"
+        },
+        {
+          "path": "src/learning_gem5/part3/MSI-dir.sm",
+          "line": 365,
+          "end_line": 405,
+          "label": "失效与转发动作"
+        },
+        {
+          "path": "src/learning_gem5/part3/MSI-dir.sm",
+          "line": 406,
+          "end_line": 425,
+          "label": "向请求方发送数据"
+        }
+      ]
+    },
+    {
+      "id": "directory",
+      "type": "database",
+      "label": "DirectoryMemory",
+      "sublabel": "DirState / Sharers / Owner",
+      "row": 5,
+      "col": 2,
+      "detail": "教学 MSI 目录项保存缓存行的目录状态与持有者，不保存整行 DataBlk。",
+      "sources": [
+        {
+          "path": "src/learning_gem5/part3/MSI-dir.sm",
+          "line": 129,
+          "end_line": 140,
+          "label": "目录项"
+        },
+        {
+          "path": "src/mem/ruby/structures/DirectoryMemory.hh",
+          "line": 101,
+          "end_line": 106,
+          "label": "目录项数组"
+        }
+      ]
+    },
+    {
+      "id": "memoryQueues",
+      "type": "messagebus",
+      "label": "内存侧队列",
+      "sublabel": "MemoryMsg 请求与响应",
+      "row": 6,
+      "col": 1,
+      "detail": "requestToMemory 与 responseFromMemory 是本地队列。AbstractController 将 MemoryMsg 转为 Packet，响应再转回 MemoryMsg。",
+      "sources": [
+        {
+          "path": "src/learning_gem5/part3/MSI-dir.sm",
+          "line": 215,
+          "end_line": 235,
+          "label": "目录内存输入输出"
+        },
+        {
+          "path": "src/mem/ruby/slicc_interface/AbstractController.cc",
+          "line": 265,
+          "end_line": 307,
+          "label": "serviceMemoryQueue"
+        },
+        {
+          "path": "src/mem/ruby/slicc_interface/AbstractController.cc",
+          "line": 377,
+          "end_line": 410,
+          "label": "recvTimingResp"
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "type": "external",
+      "label": "主存系统",
+      "sublabel": "内存控制器与介质",
+      "row": 7,
+      "col": 1,
+      "detail": "当协议需要主存读写时，目录经内存端口提交 Packet；如果缓存持有有效修改副本，则可能由缓存直接提供数据。",
+      "sources": [
+        {
+          "path": "src/mem/ruby/slicc_interface/AbstractController.cc",
+          "line": 265,
+          "end_line": 307,
+          "label": "内存端口发送"
+        },
+        {
+          "path": "src/learning_gem5/part3/MSI-dir.sm",
+          "line": 377,
+          "end_line": 405,
+          "label": "转发给 Owner"
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "RubySystem 管理范围",
+      "wraps": [
+        "sequencer",
+        "mandatory",
+        "cache",
+        "data",
+        "tbe",
+        "dma",
+        "network",
+        "other",
+        "dir",
+        "directory",
+        "memoryQueues"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "cpuReq",
+      "from": "cpu",
+      "to": "sequencer",
+      "label": "Packet 请求",
+      "detail": "RubyPort 接收 CPU 请求并调用 makeRequest。",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "src/mem/ruby/system/RubyPort.cc",
+          "line": 249,
+          "end_line": 308
+        }
+      ]
+    },
+    {
+      "id": "cpuResp",
+      "from": "sequencer",
+      "to": "cpu",
+      "label": "Packet 响应",
+      "detail": "完成后经 RubyPort 返回 CPU 原始请求。",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "src/mem/ruby/system/Sequencer.cc",
+          "line": 699,
+          "end_line": 883
+        }
+      ]
+    },
+    {
+      "id": "issue",
+      "from": "sequencer",
+      "to": "mandatory",
+      "label": "RubyRequest",
+      "detail": "issueRequest 构造消息并入 mandatoryQueue。",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "src/mem/ruby/system/Sequencer.cc",
+          "line": 1090,
+          "end_line": 1177
+        }
+      ]
+    },
+    {
+      "id": "dispatch",
+      "from": "mandatory",
+      "to": "cache",
+      "label": "就绪后处理",
+      "detail": "mandatory_in 根据请求类型触发协议事件。",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 409,
+          "end_line": 438
+        }
+      ]
+    },
+    {
+      "id": "callback",
+      "from": "cache",
+      "to": "sequencer",
+      "label": "完成回调",
+      "detail": "L1 调用 readCallback / writeCallback，返回路径不经过 mandatoryQueue。",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 588,
+          "end_line": 620
+        }
+      ]
+    },
+    {
+      "id": "cacheAccess",
+      "from": "cache",
+      "to": "data",
+      "label": "查询 / 更新",
+      "detail": "控制器查询 Entry，并按转换更新数据与状态。",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 155,
+          "end_line": 161
+        },
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 213,
+          "end_line": 245
+        }
+      ]
+    },
+    {
+      "id": "tbeAccess",
+      "from": "cache",
+      "to": "tbe",
+      "label": "事务进度",
+      "detail": "控制器查找、分配或释放事务表项。",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 163,
+          "end_line": 186
+        },
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 213,
+          "end_line": 245
+        }
+      ]
+    },
+    {
+      "id": "dmaAccess",
+      "from": "dmaDevice",
+      "to": "dma",
+      "label": "DMA 请求",
+      "detail": "可选 DMA 访存入口。",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "src/mem/ruby/system/DMASequencer.cc",
+          "line": 140,
+          "end_line": 165
+        }
+      ]
+    },
+    {
+      "id": "dmaNet",
+      "from": "dma",
+      "to": "network",
+      "label": "协议消息（可选）",
+      "detail": "可选连接，非教学 MSI 双核拓扑。",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "xgx_notes/learning_gem5/part3_ruby_cache_coherence/02_ruby_architecture.md",
+          "line": 41,
+          "end_line": 51
+        }
+      ]
+    },
+    {
+      "id": "toNet",
+      "from": "cache",
+      "to": "network",
+      "label": "GetS / GetM",
+      "detail": "教学 MSI 的 requestToDir 使用 VNet0。",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 58,
+          "end_line": 69
+        },
+        {
+          "path": "configs/learning_gem5/part3/msi_caches.py",
+          "line": 171,
+          "end_line": 177
+        }
+      ]
+    },
+    {
+      "id": "fromNet",
+      "from": "network",
+      "to": "cache",
+      "label": "Data / Inv / Fwd",
+      "detail": "转发 VNet1、响应 VNet2 经接收队列进入控制器。",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 58,
+          "end_line": 69
+        }
+      ]
+    },
+    {
+      "id": "toOther",
+      "from": "network",
+      "to": "other",
+      "label": "转发消息",
+      "detail": "另一 L1 通过网络接收目录转发。",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 58,
+          "end_line": 69
+        },
+        {
+          "path": "configs/learning_gem5/part3/msi_caches.py",
+          "line": 74,
+          "end_line": 101
+        }
+      ]
+    },
+    {
+      "id": "fromOther",
+      "from": "other",
+      "to": "network",
+      "label": "Data / InvAck",
+      "detail": "缓存间可直接传送数据和失效确认，无需在目录中转。",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "src/learning_gem5/part3/MSI-cache.sm",
+          "line": 58,
+          "end_line": 69
+        },
+        {
+          "path": "xgx_notes/learning_gem5/part3_ruby_cache_coherence/02_ruby_architecture.md",
+          "line": 155,
+          "end_line": 161
+        }
+      ]
+    },
+    {
+      "id": "toDir",
+      "from": "network",
+      "to": "dir",
+      "label": "GetS / GetM",
+      "detail": "目录 requestFromCache 消费 VNet0 请求。",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "src/learning_gem5/part3/MSI-dir.sm",
+          "line": 63,
+          "end_line": 74
+        }
+      ]
+    },
+    {
+      "id": "fromDir",
+      "from": "dir",
+      "to": "network",
+      "label": "Fwd / Inv / Data",
+      "detail": "目录通过转发与响应队列向网络发消息。",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "src/learning_gem5/part3/MSI-dir.sm",
+          "line": 63,
+          "end_line": 74
+        }
+      ]
+    },
+    {
+      "id": "dirAccess",
+      "from": "dir",
+      "to": "directory",
+      "label": "读取 / 更新目录项",
+      "detail": "目录控制器查询及修改 Sharers 和 Owner。",
+      "variant": "dashed",
+      "citations": [
+        {
+          "path": "src/learning_gem5/part3/MSI-dir.sm",
+          "line": 129,
+          "end_line": 140
+        }
+      ]
+    },
+    {
+      "id": "memRead",
+      "from": "dir",
+      "to": "memoryQueues",
+      "label": "MemoryMsg",
+      "detail": "需要主存时由目录提交内存侧事务。",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "src/learning_gem5/part3/MSI-dir.sm",
+          "line": 284,
+          "end_line": 303
+        }
+      ]
+    },
+    {
+      "id": "memResp",
+      "from": "memoryQueues",
+      "to": "dir",
+      "label": "MemData / MemAck",
+      "detail": "responseFromMemory 触发目录事件。",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "src/learning_gem5/part3/MSI-dir.sm",
+          "line": 217,
+          "end_line": 235
+        }
+      ]
+    },
+    {
+      "id": "memSend",
+      "from": "memoryQueues",
+      "to": "memory",
+      "label": "Packet 请求",
+      "detail": "serviceMemoryQueue 创建 Packet 并发送。",
+      "variant": "emphasis",
+      "citations": [
+        {
+          "path": "src/mem/ruby/slicc_interface/AbstractController.cc",
+          "line": 265,
+          "end_line": 307
+        }
+      ]
+    },
+    {
+      "id": "memReturn",
+      "from": "memory",
+      "to": "memoryQueues",
+      "label": "Packet 响应",
+      "detail": "recvTimingResp 转回 MemoryMsg。",
+      "variant": "default",
+      "citations": [
+        {
+          "path": "src/mem/ruby/slicc_interface/AbstractController.cc",
+          "line": 377,
+          "end_line": 410
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "教学 MSI 配置",
+      "items": [
+        "每核统一 L1 和 Sequencer；双核共享一个目录。",
+        "MyNetwork 继承 SimpleNetwork；3 个 VNet。DMA 与 L2/L3 不在该配置。"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "三类记录",
+      "items": [
+        "Sequencer 请求表跟踪 CPU Packet；CacheMemory 保存缓存行；TBE 跟踪协议事务。",
+        "DirectoryMemory 记录状态、共享者与持有者，不保存整行数据。"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "路径与时序",
+      "items": [
+        "本地命中不进入 Ruby 网络；写升级可能等待数据和失效确认。",
+        "连线只说明可能通路，并非每笔操作必经步骤，也不代表仿真实测时序。"
+      ]
+    }
+  ]
+}

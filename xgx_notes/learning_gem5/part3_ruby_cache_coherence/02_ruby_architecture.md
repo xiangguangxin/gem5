@@ -30,6 +30,13 @@
 
 ![Ruby 整体架构](images/ruby/architecture.svg)
 
+**交互式架构分析（Archify 数据模型）**：
+
+- [Ruby 整体架构 HTML 预览](diagrams/archify/ruby-architecture-preview.html)：下载后用本地浏览器打开，点击组件查看职责、连接及源码引用，支持本地读命中、主存取数和远端缓存取数三种视角。
+- [Archify 原生 JSON](diagrams/archify/ruby-architecture.json)：包含 14 个组件、20 条有向关系及源码引用，可作为 Archify 的候选架构图输入。
+
+分析基于源码提交 [`b10cf95`](https://github.com/xiangguangxin/gem5/commit/b10cf954569f6414f303da3e8e25e450941788bd)。JSON 已通过 Archify 官方 Schema 校验；HTML 为基于原 SVG 和候选 JSON 的独立交互预览，尚未经过 Archify 官方运行时渲染或浏览器验收。原 SVG 保留不变。
+
 ### 从图上分清三类连接
 
 先看 CPU 到 L1 的一段。CPU 通过端口提交 `Packet`，Sequencer 把需要交给控制器的请求放入本地队列 `mandatoryQueue`。返回方向的虚线绕过了这条队列，因为 L1 完成操作时会直接调用 Sequencer 的回调函数，由它向 CPU 返回结果。
