@@ -249,6 +249,87 @@ Directory Entry
 
 两者都由 SLICC controller 使用，但它们本身是 C++ 实现的存储结构；SLICC 主要描述 controller 的 coherence 状态机和访问动作。
 
+### DataBlock：一条完整 cache line 的数据
+
+[`DataBlock`](../../../src/mem/ruby/common/DataBlock.hh) 是 Ruby 中表示完整 cache line 数据的 C++ 数据结构。假设 cache line 大小为 64 B，一个 `DataBlock` 就保存这一整条 line 的 64 B 内容，而不是只保存 CPU 某次访问的几个字节。
+
+主要成员包括：
+
+```cpp
+uint8_t *m_data;
+int m_block_size;
+bool m_alloc;
+std::deque<uint8_t*> m_atomicLog;
+```
+
+- `m_data`：实际的数据数组；
+- `m_block_size`：当前数据块大小，通常等于 cache line 大小；
+- `m_alloc`：数据空间是否已经分配；
+- `m_atomicLog`：原子操作过程中记录的数据变化。
+
+主要方法包括：
+
+```cpp
+getByte(whichByte)
+setByte(whichByte, data)
+getData(offset, len)
+setData(data, offset, len)
+setData(PacketPtr pkt)
+copyPartial(dblk, offset, len)
+clear()
+realloc(block_size)
+```
+
+- `getByte()` / `setByte()`：读取或修改一个字节；
+- `getData()`：读取指定偏移和长度的数据；
+- `setData()`：写入一段数据，或者把 Packet 中的写数据写入 DataBlock；
+- `copyPartial()`：从另一个 DataBlock 复制部分内容；
+- `clear()`：清空数据；
+- `realloc()`：按新的块大小重新分配数据空间。
+
+`DataBlock` 与 CPU 的 `Packet` 负责的范围不同：
+
+```text
+CPU Packet
+    表示一次具体的 CPU 访问
+    例如：读取 0x1048 的 4 B
+
+DataBlock
+    表示完整的 cache line
+    例如：保存 0x1040 ~ 0x107f 的 64 B
+```
+
+因此，一次读请求可能经历如下过程：
+
+```text
+CPU 读取 0x1048 的 4 B
+    ↓
+Sequencer 保存原始 Packet
+    ↓
+Ruby protocol 获取完整 DataBlock
+    ↓
+readCallback()
+    ↓
+从 DataBlock 的 offset=8 处提取 4 B
+    ↓
+返回 CPU
+```
+
+在 Ruby 中，`DataBlock` 常见于以下位置：
+
+```text
+CacheMemory Entry
+    └── DataBlock：本地缓存行数据
+
+TBE
+    └── DataBlock：正在传输或暂存的缓存行数据
+
+Controller callback
+    └── DataBlock：从内存或其他 cache 收到的完整行数据
+```
+
+所以，`DataBlock` 是 Ruby 内部保存和传递完整 cache line 数据的容器；它不是一次 CPU 访问对应的 `Packet`，也不负责决定 coherence 状态转换。
+
 **Sequencer 请求表和 TBE 为什么同时存在？** 前者回答“还有哪些 CPU 操作需要返回结果”，后者回答“这条缓存行的协议事务还缺什么条件”。多笔操作可以等待同一行的同一次取数，两个表的条目数因此可以不同。
 
 ### 3.3 Entry 和 TBE 都有状态字段，控制器读哪一个？
